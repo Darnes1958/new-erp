@@ -37,7 +37,15 @@ class SalesInvoicesTable
                     ->searchable(),
                 TextColumn::make('invoice_date')
                     ->label('التاريخ')
-                    ->date()
+                    ->date('Y-m-d')
+                    ->sortable(),
+                TextColumn::make('extra_cost')
+                    ->label('التكاليف الإضافية')
+                    ->numeric(3)
+                    ->sortable(),
+                TextColumn::make('discount')
+                    ->label('الخصم')
+                    ->numeric(3)
                     ->sortable(),
                 TextColumn::make('grand_total')
                     ->label('الإجمالي')
@@ -51,6 +59,11 @@ class SalesInvoicesTable
                     ->numeric(3),
                 TextColumn::make('warehouse.name')
                     ->label('المخزن')
+                    ->toggleable(),
+                TextColumn::make('notes')
+                    ->label('ملاحظات')
+                    ->limit(40)
+                    ->wrap()
                     ->toggleable(),
             ])
             ->defaultSort('id', 'desc')
