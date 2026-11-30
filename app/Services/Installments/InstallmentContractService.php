@@ -69,14 +69,11 @@ class InstallmentContractService
         if ($keepInvoiceId) {
             $query->where(function (Builder $inner) use ($keepInvoiceId): void {
                 $inner->where(function (Builder $eligible): void {
-                    $eligible->whereDoesntHave('installmentContract')
-                        ->whereDoesntHave('installmentContractArchive');
+                    static::withoutLinkedContract($eligible);
                 })->orWhere($inner->getModel()->getQualifiedKeyName(), $keepInvoiceId);
             });
         } else {
-            $query
-                ->whereDoesntHave('installmentContract')
-                ->whereDoesntHave('installmentContractArchive');
+            static::withoutLinkedContract($query);
         }
 
         return $query;
@@ -94,9 +91,24 @@ class InstallmentContractService
         );
     }
 
-    /**
-     * @return array<int, string>
-     */
+    public static function invoiceCustomerValueLabel(SalesInvoice $record): string
+    {
+        return sprintf(
+            '%s — %s — %s',
+            (string) ($record->customer?->name ?? ''),
+            number_format((float) $record->grand_total, 3, '.', ','),
+            (string) $record->id,
+        );
+    }
+
+    protected static function withoutLinkedContract(Builder $query): Builder
+    {
+        return $query
+            ->whereDoesntHave('installmentContract')
+            ->whereDoesntHave('installmentContractArchive')
+            ->whereDoesntHave('installmentCancelledContract');
+    }
+
     public static function invoiceRemainder(SalesInvoice $invoice): float
     {
         $balance = (float) $invoice->balance;
@@ -108,11 +120,15 @@ class InstallmentContractService
         return max((float) $invoice->grand_total - (float) $invoice->amount_paid, 0);
     }
 
+    /**
+     * @return array<int, string>
+     */
     public static function searchEligibleInvoiceOptions(
         ?string $search,
         ?int $keepInvoiceId = null,
         bool $mergeOnly = false,
         bool $useBalance = false,
+        bool $customerValueLabel = false,
     ): array {
         $query = $keepInvoiceId
             ? static::constrainEligibleSalesInvoices(SalesInvoice::query(), $keepInvoiceId)
@@ -138,7 +154,9 @@ class InstallmentContractService
             ->limit(50)
             ->get()
             ->mapWithKeys(fn (SalesInvoice $invoice): array => [
-                $invoice->id => static::invoiceOptionLabel($invoice, useBalance: $useBalance || $mergeOnly),
+                $invoice->id => $customerValueLabel
+                    ? static::invoiceCustomerValueLabel($invoice)
+                    : static::invoiceOptionLabel($invoice, useBalance: $useBalance || $mergeOnly),
             ])
             ->all();
     }
@@ -399,11 +417,19 @@ class InstallmentContractService
             ]);
         }
 
-        $contractTotal = (float) ($data['contract_total'] ?? 0);
+        $invoice = SalesInvoice::query()->find($data['sales_invoice_id'] ?? null);
+
+        if (! $invoice || (int) $invoice->payment_method_id !== (int) config('erp.payment_method_codes.installment') || $invoice->hasInstallmentContract()) {
+            throw ValidationException::withMessages([
+                'sales_invoice_id' => 'يجب اختيار فاتورة تقسيط غير مرتبطة بعقد.',
+            ]);
+        }
+
+        $contractTotal = static::invoiceRemainder($invoice);
 
         if ($contractTotal <= 0) {
             throw ValidationException::withMessages([
-                'contract_total' => 'قيمة العقد يجب أن تكون أكبر من صفر.',
+                'contract_total' => 'لا يوجد باقي على الفاتورة.',
             ]);
         }
 
@@ -418,7 +444,8 @@ class InstallmentContractService
 
         return InstallmentContract::query()->create([
             'id' => $contractId,
-            'customer_id' => (int) $data['customer_id'],
+            'customer_id' => (int) $invoice->customer_id,
+            'sales_invoice_id' => $invoice->id,
             'installment_bank_id' => $installmentBankId,
             'workplace_id' => $data['workplace_id'] ?? null,
             'payroll_bank_id' => $payrollBankId,
@@ -429,7 +456,6 @@ class InstallmentContractService
             'installment_amount' => $installmentAmount,
             'total_paid' => 0,
             'balance' => $contractTotal,
-            'sales_invoice_id' => null,
             'cheques_in' => (int) ($data['cheques_in'] ?? 0),
             'cheques_out' => 0,
             'next_installment_date' => InstallmentContractMetricsService::initialNextInstallmentDate($contractStart),

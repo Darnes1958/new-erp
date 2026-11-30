@@ -19,6 +19,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 
 class InstallmentContractForm
 {
@@ -34,36 +35,81 @@ class InstallmentContractForm
                     ->unique(table: InstallmentContractArchive::class, column: 'id')
                     ->autofocus()
                     ->id('contract_id')
-                    ->extraInputAttributes(InstallmentContractFieldAttributes::enterFocusField('customer_id')),
-                Select::make('customer_id')
-                    ->label('الزبون')
-                    ->relationship('customer', 'name')
+                    ->extraInputAttributes([
+                        'x-on:keydown.enter.prevent' => "\$wire.focusField(document.getElementById('sales_invoice_id') ? 'sales_invoice_id' : 'customer_id')",
+                    ]),
+                Select::make('sales_invoice_id')
+                    ->label('الفاتورة')
+                    ->visible(fn (string $operation): bool => $operation === 'create')
                     ->searchable()
                     ->preload()
                     ->required()
                     ->live()
-                    ->id('customer_id')
+                    ->id('sales_invoice_id')
+                    ->relationship(
+                        name: 'salesInvoice',
+                        titleAttribute: 'id',
+                        modifyQueryUsing: fn (Builder $query): Builder => InstallmentContractService::constrainEligibleSalesInvoices($query),
+                    )
+                    ->getSearchResultsUsing(
+                        fn (?string $search): array => InstallmentContractService::searchEligibleInvoiceOptions($search, customerValueLabel: true),
+                    )
+                    ->getOptionLabelFromRecordUsing(
+                        fn (SalesInvoice $record): string => InstallmentContractService::invoiceCustomerValueLabel($record),
+                    )
+                    ->optionsLimit(50)
                     ->afterStateUpdated(function (?int $state, Set $set, Get $get, SelectField $component): void {
                         if (! $state) {
                             return;
                         }
 
-                        $invoice = SalesInvoice::query()
-                            ->where('customer_id', $state)
-                            ->where('payment_method_id', (int) config('erp.payment_method_codes.installment'))
-                            ->whereDoesntHave('installmentContract')
-                            ->whereDoesntHave('installmentContractArchive')
-                            ->whereDoesntHave('installmentCancelledContract')
-                            ->orderByDesc('id')
-                            ->first();
+                        $invoice = SalesInvoice::query()->with('customer')->find($state);
 
-                        $remainder = $invoice ? InstallmentContractService::invoiceRemainder($invoice) : null;
+                        if (! $invoice) {
+                            return;
+                        }
+
+                        $remainder = InstallmentContractService::invoiceRemainder($invoice);
+                        $set('customer_id', $invoice->customer_id);
                         $set('contract_total', $remainder);
 
                         $installmentCount = (int) $get('installment_count');
 
                         if ($remainder > 0 && $installmentCount > 0) {
                             $set('installment_amount', round($remainder / $installmentCount, 3));
+                        }
+
+                        $previous = InstallmentContract::query()
+                            ->where('customer_id', $invoice->customer_id)
+                            ->orderBy('contract_start')
+                            ->first()
+                            ?? InstallmentContractArchive::query()
+                                ->where('customer_id', $invoice->customer_id)
+                                ->orderBy('contract_start')
+                                ->first();
+
+                        if ($previous) {
+                            $set('installment_bank_id', $previous->installment_bank_id);
+                            $set('bank_account_number', $previous->bank_account_number);
+                            $set('payroll_bank_id', $previous->payroll_bank_id);
+                        }
+
+                        static::focusNext($component, 'installment_bank_id');
+                    }),
+                Hidden::make('customer_id')
+                    ->visible(fn (string $operation): bool => $operation === 'create'),
+                Select::make('customer_id')
+                    ->label('الزبون')
+                    ->visible(fn (string $operation): bool => $operation !== 'create')
+                    ->relationship('customer', 'name')
+                    ->searchable()
+                    ->preload()
+                    ->required()
+                    ->live()
+                    ->id('customer_id')
+                    ->afterStateUpdated(function (?int $state, Set $set, SelectField $component): void {
+                        if (! $state) {
+                            return;
                         }
 
                         $previous = InstallmentContract::query()
@@ -75,13 +121,15 @@ class InstallmentContractForm
                                 ->orderBy('contract_start')
                                 ->first();
 
-                        if ($previous) {
-                            $set('installment_bank_id', $previous->installment_bank_id);
-                            $set('bank_account_number', $previous->bank_account_number);
-                            $set('payroll_bank_id', $previous->payroll_bank_id);
+                        if (! $previous) {
+                            return;
                         }
 
-                        $component->getLivewire()->focusField('installment_bank_id');
+                        $set('installment_bank_id', $previous->installment_bank_id);
+                        $set('bank_account_number', $previous->bank_account_number);
+                        $set('payroll_bank_id', $previous->payroll_bank_id);
+
+                        static::focusNext($component, 'installment_bank_id');
                     })
                     ->createOptionForm([
                         Section::make('ادخال زبون جديد')->schema([
@@ -111,7 +159,7 @@ class InstallmentContractForm
                             ->value('payroll_bank_id');
 
                         $set('payroll_bank_id', $payrollBankId);
-                        $component->getLivewire()->focusField('bank_account_number');
+                        static::focusNext($component, 'bank_account_number');
                     }),
                 TextInput::make('bank_account_number')
                     ->label('رقم الحساب')
@@ -131,7 +179,7 @@ class InstallmentContractForm
                             return;
                         }
 
-                        $component->getLivewire()->focusField('contract_start');
+                        static::focusNext($component, 'contract_start');
                     })
                     ->createOptionForm([
                         TextInput::make('name')
@@ -187,5 +235,14 @@ class InstallmentContractForm
                     ->id('notes')
                     ->columnSpanFull(),
             ]);
+    }
+
+    private static function focusNext(SelectField $component, string $field): void
+    {
+        $livewire = $component->getLivewire();
+
+        if (method_exists($livewire, 'focusField')) {
+            $livewire->focusField($field);
+        }
     }
 }
