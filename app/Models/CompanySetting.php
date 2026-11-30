@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CompanySetting extends Model
 {
@@ -13,6 +14,16 @@ class CompanySetting extends Model
     protected $primaryKey = 'company';
 
     protected $keyType = 'string';
+
+    public function getConnectionName(): ?string
+    {
+        return (string) config('erp.central_connection', config('database.default'));
+    }
+
+    public function ourCompany(): BelongsTo
+    {
+        return $this->belongsTo(OurCompany::class, 'company', 'connection_name');
+    }
 
     protected $fillable = [
         'company',

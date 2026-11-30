@@ -63,8 +63,10 @@ class SalesOfferLineForm
                     ->hiddenLabel()
                     ->prefix('الرصيد')
                     ->columnSpanFull()
+                    ->numeric()
                     ->readOnly()
                     ->dehydrated(false)
+                    ->validatedWhenNotDehydrated(false)
                     ->visible(fn () => filled($page->lineData['item_id'] ?? null)),
                 TextInput::make('unit_price_primary')
                     ->hiddenLabel()
