@@ -30,7 +30,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
@@ -106,17 +105,19 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                     ->preload()
                                     ->required()
                                     ->live()
-                                    ->relationship(
-                                        name: 'salesInvoice',
-                                        titleAttribute: 'id',
-                                        modifyQueryUsing: fn (Builder $query) => InstallmentContractService::constrainEligibleSalesInvoices($query),
-                                    )
+                                    ->options(fn (): array => InstallmentContractService::searchEligibleInvoiceOptions(null, customerValueLabel: true))
                                     ->getSearchResultsUsing(
-                                        fn (?string $search): array => InstallmentContractService::searchEligibleInvoiceOptions($search, useBalance: true),
+                                        fn (?string $search): array => InstallmentContractService::searchEligibleInvoiceOptions($search, customerValueLabel: true),
                                     )
-                                    ->getOptionLabelFromRecordUsing(
-                                        fn (SalesInvoice $record): string => InstallmentContractService::invoiceOptionLabel($record, useBalance: true),
-                                    )
+                                    ->getOptionLabelUsing(function ($value): ?string {
+                                        if (blank($value)) {
+                                            return null;
+                                        }
+
+                                        $invoice = SalesInvoice::query()->with('customer')->find($value);
+
+                                        return $invoice ? InstallmentContractService::invoiceCustomerValueLabel($invoice) : null;
+                                    })
                                     ->optionsLimit(50)
                                     ->suffixAction(
                                         Action::make('newInstallmentInvoice')
