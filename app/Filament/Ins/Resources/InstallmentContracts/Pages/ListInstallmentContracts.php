@@ -21,7 +21,9 @@ class ListInstallmentContracts extends ListRecords
                 ->label('ادخال عقد')
                 ->icon('heroicon-m-document-plus')
                 ->color('danger')
-                ->url(fn (): string => CreateInstallmentContract::getUrl())
+                ->url(fn (): string => CompanySettings::linkSalesToInstallments()
+                    ? CreateInstallmentContract::getUrl()
+                    : InstallmentContractResource::getUrl('create'))
                 ->visible(fn (): bool => \App\Support\Authz::can('ادخال عقود')),
             Action::make('mergeContract')
                 ->label('ضم عقد')

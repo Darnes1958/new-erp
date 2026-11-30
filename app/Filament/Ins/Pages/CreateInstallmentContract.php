@@ -2,8 +2,11 @@
 
 namespace App\Filament\Ins\Pages;
 
+use App\Filament\Ins\Concerns\FocusesFormField;
 use App\Filament\Ins\Concerns\RecalculatesInstallmentAmount;
 use App\Filament\Ins\Support\InstallmentContractFieldAttributes;
+use Filament\Forms\Components\Select as SelectField;
+use App\Filament\Ins\Resources\InstallmentContracts\InstallmentContractResource;
 use App\Models\InstallmentBank;
 use App\Models\InstallmentContract;
 use App\Models\InstallmentContractArchive;
@@ -33,6 +36,7 @@ use Illuminate\Validation\ValidationException;
 
 class CreateInstallmentContract extends Page implements HasSchemas
 {
+    use FocusesFormField;
     use InteractsWithSchemas;
     use RecalculatesInstallmentAmount;
 
@@ -56,7 +60,7 @@ class CreateInstallmentContract extends Page implements HasSchemas
             return false;
         }
 
-        return \App\Support\Authz::can('ادخال عقود') && CompanySettings::linkSalesToInstallments();
+        return \App\Support\Authz::can('ادخال عقود');
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -66,6 +70,12 @@ class CreateInstallmentContract extends Page implements HasSchemas
 
     public function mount(): void
     {
+        if (! CompanySettings::linkSalesToInstallments()) {
+            $this->redirect(InstallmentContractResource::getUrl('create'));
+
+            return;
+        }
+
         $defaults = $this->defaultFormState();
 
         if ($salesInvoiceId = request()->integer('sales_invoice_id')) {
@@ -102,10 +112,10 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                         modifyQueryUsing: fn (Builder $query) => InstallmentContractService::constrainEligibleSalesInvoices($query),
                                     )
                                     ->getSearchResultsUsing(
-                                        fn (?string $search): array => InstallmentContractService::searchEligibleInvoiceOptions($search),
+                                        fn (?string $search): array => InstallmentContractService::searchEligibleInvoiceOptions($search, useBalance: true),
                                     )
                                     ->getOptionLabelFromRecordUsing(
-                                        fn (SalesInvoice $record): string => InstallmentContractService::invoiceOptionLabel($record),
+                                        fn (SalesInvoice $record): string => InstallmentContractService::invoiceOptionLabel($record, useBalance: true),
                                     )
                                     ->optionsLimit(50)
                                     ->suffixAction(
@@ -113,7 +123,8 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                             ->icon('heroicon-m-plus')
                                             ->url(fn (): string => CreateInstallmentSalesInvoice::getUrl()),
                                     )
-                                    ->afterStateUpdated(function (?int $state, Set $set): void {
+                                    ->id('sales_invoice_id')
+                                    ->afterStateUpdated(function (?int $state, Set $set, Get $get, SelectField $component): void {
                                         if (! $state) {
                                             return;
                                         }
@@ -124,10 +135,18 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                             return;
                                         }
 
+                                        $remainder = InstallmentContractService::invoiceRemainder($invoice);
+
                                         $set('customer_id', $invoice->customer_id);
-                                        $set('invoice_balance', $invoice->balance);
-                                        $set('contract_total', $invoice->balance);
+                                        $set('invoice_balance', $remainder);
+                                        $set('contract_total', $remainder);
                                         $set('id', InstallmentContractService::nextContractId());
+
+                                        $installmentCount = (int) $get('installment_count');
+
+                                        if ($remainder > 0 && $installmentCount > 0) {
+                                            $set('installment_amount', round($remainder / $installmentCount, 3));
+                                        }
 
                                         $previous = app(InstallmentContractService::class)
                                             ->previousCustomerContract((int) $invoice->customer_id);
@@ -137,11 +156,13 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                             $set('payroll_bank_id', $previous->payroll_bank_id);
                                             $set('bank_account_number', $previous->bank_account_number);
                                         }
+
+                                        $component->getLivewire()->focusField('contract_id');
                                     })
                                     ->columnSpanFull(),
                                 Hidden::make('customer_id'),
                                 TextInput::make('invoice_balance')
-                                    ->prefix('الاجمالي')
+                                    ->prefix('الباقي')
                                     ->hiddenLabel()
                                     ->disabled()
                                     ->dehydrated(false)
@@ -154,7 +175,8 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                     ->unique(ignoreRecord: true)
                                     ->unique(table: InstallmentContractArchive::class, column: 'id')
                                     ->columnSpan(2)
-                                    ->id('contract_id'),
+                                    ->id('contract_id')
+                                    ->extraInputAttributes(InstallmentContractFieldAttributes::enterFocusField('installment_bank_id')),
                             ])
                             ->columnSpan(2)
                             ->columns(4),
@@ -190,7 +212,8 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                                     ->required(),
                                             ]),
                                     ])
-                                    ->afterStateUpdated(function (?int $state, Set $set): void {
+                                    ->live()
+                                    ->afterStateUpdated(function (?int $state, Set $set, SelectField $component): void {
                                         if (! $state) {
                                             return;
                                         }
@@ -200,6 +223,7 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                             ->value('payroll_bank_id');
 
                                         $set('payroll_bank_id', $payrollBankId);
+                                        $component->getLivewire()->focusField('bank_account_number');
                                     })
                                     ->required()
                                     ->id('installment_bank_id'),
@@ -209,7 +233,8 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                     ->hiddenLabel()
                                     ->required()
                                     ->columnSpan(2)
-                                    ->id('bank_account_number'),
+                                    ->id('bank_account_number')
+                                    ->extraInputAttributes(InstallmentContractFieldAttributes::enterFocusField('workplace_id')),
                                 Select::make('workplace_id')
                                     ->prefix('مكان العمل')
                                     ->hiddenLabel()
@@ -217,6 +242,15 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                     ->required()
                                     ->searchable()
                                     ->preload()
+                                    ->live()
+                                    ->id('workplace_id')
+                                    ->afterStateUpdated(function (?int $state, SelectField $component): void {
+                                        if (! $state) {
+                                            return;
+                                        }
+
+                                        $component->getLivewire()->focusField('contract_start');
+                                    })
                                     ->relationship('workplace', 'name')
                                     ->createOptionForm([
                                         TextInput::make('name')
@@ -228,10 +262,13 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                     ->required()
                                     ->maxDate(now())
                                     ->columnSpan(2)
-                                    ->id('contract_start'),
+                                    ->id('contract_start')
+                                    ->extraInputAttributes(InstallmentContractFieldAttributes::enterFocusField('installment_count')),
                                 TextInput::make('contract_total')
                                     ->label('قيمة العقد')
-                                    ->readOnly()
+                                    ->numeric()
+                                    ->disabled()
+                                    ->dehydrated()
                                     ->columnSpan(2)
                                     ->id('contract_total'),
                                 TextInput::make('installment_count')
@@ -253,7 +290,8 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                     ->numeric()
                                     ->required()
                                     ->columnSpan(2)
-                                    ->id('installment_amount'),
+                                    ->id('installment_amount')
+                                    ->extraInputAttributes(InstallmentContractFieldAttributes::enterFocusField('cheques_in')),
                                 TextInput::make('cheques_in')
                                     ->prefix('عدد الصكوك المستلمة')
                                     ->hiddenLabel()
@@ -261,11 +299,13 @@ class CreateInstallmentContract extends Page implements HasSchemas
                                     ->minValue(0)
                                     ->required()
                                     ->columnSpan(2)
-                                    ->id('cheques_in'),
+                                    ->id('cheques_in')
+                                    ->extraInputAttributes(InstallmentContractFieldAttributes::enterFocusField('notes')),
                                 Hidden::make('cheques_out')
                                     ->default(0),
                                 Textarea::make('notes')
                                     ->label('ملاحظات')
+                                    ->id('notes')
                                     ->columnSpanFull(),
                                 Actions::make([
                                     Action::make('storeContract')
@@ -287,6 +327,15 @@ class CreateInstallmentContract extends Page implements HasSchemas
 
     public function storeContract(): void
     {
+        $invoiceId = (int) ($this->contractData['sales_invoice_id'] ?? 0);
+        $invoice = $invoiceId ? SalesInvoice::query()->find($invoiceId) : null;
+
+        if ($invoice) {
+            $this->contractData['contract_total'] = InstallmentContractService::invoiceRemainder($invoice);
+            $this->contractData['customer_id'] = $invoice->customer_id;
+            $this->contractForm->fill($this->contractData);
+        }
+
         $this->contractForm->validate();
 
         try {
@@ -329,8 +378,8 @@ class CreateInstallmentContract extends Page implements HasSchemas
         $state = [
             'sales_invoice_id' => $invoice->id,
             'customer_id' => $invoice->customer_id,
-            'invoice_balance' => $invoice->balance,
-            'contract_total' => $invoice->balance,
+            'invoice_balance' => InstallmentContractService::invoiceRemainder($invoice),
+            'contract_total' => InstallmentContractService::invoiceRemainder($invoice),
         ];
 
         $previous = app(InstallmentContractService::class)

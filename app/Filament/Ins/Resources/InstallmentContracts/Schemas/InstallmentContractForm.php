@@ -7,7 +7,10 @@ use App\Filament\Ins\Support\InstallmentContractFieldAttributes;
 use App\Models\Customer;
 use App\Models\InstallmentContract;
 use App\Models\InstallmentContractArchive;
+use App\Models\SalesInvoice;
+use App\Services\Installments\InstallmentContractService;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select as SelectField;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -29,7 +32,9 @@ class InstallmentContractForm
                     ->numeric()
                     ->unique(ignoreRecord: true)
                     ->unique(table: InstallmentContractArchive::class, column: 'id')
-                    ->autofocus(),
+                    ->autofocus()
+                    ->id('contract_id')
+                    ->extraInputAttributes(InstallmentContractFieldAttributes::enterFocusField('customer_id')),
                 Select::make('customer_id')
                     ->label('الزبون')
                     ->relationship('customer', 'name')
@@ -37,9 +42,28 @@ class InstallmentContractForm
                     ->preload()
                     ->required()
                     ->live()
-                    ->afterStateUpdated(function (?int $state, Set $set): void {
+                    ->id('customer_id')
+                    ->afterStateUpdated(function (?int $state, Set $set, Get $get, SelectField $component): void {
                         if (! $state) {
                             return;
+                        }
+
+                        $invoice = SalesInvoice::query()
+                            ->where('customer_id', $state)
+                            ->where('payment_method_id', (int) config('erp.payment_method_codes.installment'))
+                            ->whereDoesntHave('installmentContract')
+                            ->whereDoesntHave('installmentContractArchive')
+                            ->whereDoesntHave('installmentCancelledContract')
+                            ->orderByDesc('id')
+                            ->first();
+
+                        $remainder = $invoice ? InstallmentContractService::invoiceRemainder($invoice) : null;
+                        $set('contract_total', $remainder);
+
+                        $installmentCount = (int) $get('installment_count');
+
+                        if ($remainder > 0 && $installmentCount > 0) {
+                            $set('installment_amount', round($remainder / $installmentCount, 3));
                         }
 
                         $previous = InstallmentContract::query()
@@ -51,13 +75,13 @@ class InstallmentContractForm
                                 ->orderBy('contract_start')
                                 ->first();
 
-                        if (! $previous) {
-                            return;
+                        if ($previous) {
+                            $set('installment_bank_id', $previous->installment_bank_id);
+                            $set('bank_account_number', $previous->bank_account_number);
+                            $set('payroll_bank_id', $previous->payroll_bank_id);
                         }
 
-                        $set('installment_bank_id', $previous->installment_bank_id);
-                        $set('bank_account_number', $previous->bank_account_number);
-                        $set('payroll_bank_id', $previous->payroll_bank_id);
+                        $component->getLivewire()->focusField('installment_bank_id');
                     })
                     ->createOptionForm([
                         Section::make('ادخال زبون جديد')->schema([
@@ -76,7 +100,8 @@ class InstallmentContractForm
                     ->preload()
                     ->required()
                     ->live()
-                    ->afterStateUpdated(function (?int $state, Set $set): void {
+                    ->id('installment_bank_id')
+                    ->afterStateUpdated(function (?int $state, Set $set, SelectField $component): void {
                         if (! $state) {
                             return;
                         }
@@ -86,16 +111,28 @@ class InstallmentContractForm
                             ->value('payroll_bank_id');
 
                         $set('payroll_bank_id', $payrollBankId);
+                        $component->getLivewire()->focusField('bank_account_number');
                     }),
                 TextInput::make('bank_account_number')
                     ->label('رقم الحساب')
-                    ->required(),
+                    ->required()
+                    ->id('bank_account_number')
+                    ->extraInputAttributes(InstallmentContractFieldAttributes::enterFocusField('workplace_id')),
                 Select::make('workplace_id')
                     ->label('مكان العمل')
                     ->relationship('workplace', 'name')
                     ->searchable()
                     ->preload()
                     ->required()
+                    ->live()
+                    ->id('workplace_id')
+                    ->afterStateUpdated(function (?int $state, SelectField $component): void {
+                        if (! $state) {
+                            return;
+                        }
+
+                        $component->getLivewire()->focusField('contract_start');
+                    })
                     ->createOptionForm([
                         TextInput::make('name')
                             ->label('مكان العمل')
@@ -105,16 +142,16 @@ class InstallmentContractForm
                     ->label('تاريخ العقد')
                     ->required()
                     ->maxDate(now())
-                    ->default(now()),
+                    ->default(now())
+                    ->id('contract_start')
+                    ->extraInputAttributes(InstallmentContractFieldAttributes::enterFocusField('installment_count')),
                 TextInput::make('contract_total')
                     ->label('قيمة العقد')
                     ->numeric()
+                    ->disabled(fn (string $operation): bool => $operation === 'create')
+                    ->dehydrated()
                     ->required()
-                    ->live(onBlur: true)
-                    ->id('contract_total')
-                    ->afterStateUpdated(function (Get $get, Set $set): void {
-                        RecalculatesInstallmentAmount::syncInstallmentAmount($get, $set);
-                    }),
+                    ->id('contract_total'),
                 TextInput::make('installment_count')
                     ->label('عدد الأقساط')
                     ->numeric()
@@ -130,12 +167,15 @@ class InstallmentContractForm
                     ->label('القسط')
                     ->numeric()
                     ->required()
-                    ->id('installment_amount'),
+                    ->id('installment_amount')
+                    ->extraInputAttributes(InstallmentContractFieldAttributes::enterFocusField('cheques_in')),
                 TextInput::make('cheques_in')
                     ->label('عدد الصكوك المستلمة')
                     ->numeric()
                     ->default(0)
-                    ->required(),
+                    ->required()
+                    ->id('cheques_in')
+                    ->extraInputAttributes(InstallmentContractFieldAttributes::enterFocusField('notes')),
                 TextInput::make('cheques_out')
                     ->label('عدد الصكوك المسلمة')
                     ->numeric()
@@ -144,6 +184,7 @@ class InstallmentContractForm
                 Hidden::make('payroll_bank_id'),
                 Textarea::make('notes')
                     ->label('ملاحظات')
+                    ->id('notes')
                     ->columnSpanFull(),
             ]);
     }

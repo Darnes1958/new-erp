@@ -97,10 +97,22 @@ class InstallmentContractService
     /**
      * @return array<int, string>
      */
+    public static function invoiceRemainder(SalesInvoice $invoice): float
+    {
+        $balance = (float) $invoice->balance;
+
+        if ($balance > 0) {
+            return $balance;
+        }
+
+        return max((float) $invoice->grand_total - (float) $invoice->amount_paid, 0);
+    }
+
     public static function searchEligibleInvoiceOptions(
         ?string $search,
         ?int $keepInvoiceId = null,
         bool $mergeOnly = false,
+        bool $useBalance = false,
     ): array {
         $query = $keepInvoiceId
             ? static::constrainEligibleSalesInvoices(SalesInvoice::query(), $keepInvoiceId)
@@ -126,7 +138,7 @@ class InstallmentContractService
             ->limit(50)
             ->get()
             ->mapWithKeys(fn (SalesInvoice $invoice): array => [
-                $invoice->id => static::invoiceOptionLabel($invoice, useBalance: $mergeOnly),
+                $invoice->id => static::invoiceOptionLabel($invoice, useBalance: $useBalance || $mergeOnly),
             ])
             ->all();
     }
@@ -179,11 +191,11 @@ class InstallmentContractService
             ]);
         }
 
-        $contractTotal = (float) ($data['contract_total'] ?? $invoice->balance);
+        $contractTotal = static::invoiceRemainder($invoice);
 
         if ($contractTotal <= 0) {
             throw ValidationException::withMessages([
-                'contract_total' => 'قيمة العقد يجب أن تكون أكبر من صفر.',
+                'contract_total' => 'لا يوجد باقي على الفاتورة.',
             ]);
         }
 
@@ -286,11 +298,11 @@ class InstallmentContractService
             ]);
         }
 
-        $contractTotal = (float) ($data['contract_total'] ?? $invoice->balance);
+        $contractTotal = static::invoiceRemainder($invoice);
 
         if ($contractTotal <= 0) {
             throw ValidationException::withMessages([
-                'contract_total' => 'قيمة العقد يجب أن تكون أكبر من صفر.',
+                'contract_total' => 'لا يوجد باقي على الفاتورة.',
             ]);
         }
 
@@ -372,6 +384,64 @@ class InstallmentContractService
         ])->saveQuietly();
 
         $this->metrics->recalculate($contract->refresh());
+    }
+
+    public function createStandalone(array $data): InstallmentContract
+    {
+        $contractId = (int) ($data['id'] ?? 0);
+        $this->assertContractIdAvailable($contractId, 0);
+
+        $installmentCount = (int) ($data['installment_count'] ?? 0);
+
+        if ($installmentCount <= 0) {
+            throw ValidationException::withMessages([
+                'installment_count' => 'عدد الأقساط مطلوب.',
+            ]);
+        }
+
+        $contractTotal = (float) ($data['contract_total'] ?? 0);
+
+        if ($contractTotal <= 0) {
+            throw ValidationException::withMessages([
+                'contract_total' => 'قيمة العقد يجب أن تكون أكبر من صفر.',
+            ]);
+        }
+
+        $installmentAmount = (float) ($data['installment_amount'] ?? 0);
+
+        if ($installmentAmount <= 0) {
+            $installmentAmount = round($contractTotal / $installmentCount, 3);
+        }
+
+        [$installmentBankId, $payrollBankId] = $this->resolveBankIds($data);
+        $contractStart = $data['contract_start'] ?? now()->toDateString();
+
+        return InstallmentContract::query()->create([
+            'id' => $contractId,
+            'customer_id' => (int) $data['customer_id'],
+            'installment_bank_id' => $installmentBankId,
+            'workplace_id' => $data['workplace_id'] ?? null,
+            'payroll_bank_id' => $payrollBankId,
+            'bank_account_number' => $data['bank_account_number'] ?? null,
+            'contract_start' => $contractStart,
+            'contract_total' => $contractTotal,
+            'installment_count' => $installmentCount,
+            'installment_amount' => $installmentAmount,
+            'total_paid' => 0,
+            'balance' => $contractTotal,
+            'sales_invoice_id' => null,
+            'cheques_in' => (int) ($data['cheques_in'] ?? 0),
+            'cheques_out' => 0,
+            'next_installment_date' => InstallmentContractMetricsService::initialNextInstallmentDate($contractStart),
+            'late_amount' => 0,
+            'installments_remaining' => $installmentCount,
+            'surplus_count' => 0,
+            'surplus_amount' => 0,
+            'suspended_count' => 0,
+            'suspended_amount' => 0,
+            'notes' => $data['notes'] ?? null,
+            'created_by' => Auth::id(),
+        ]);
     }
 
     public function updateStandalone(InstallmentContract $contract, array $data): InstallmentContract

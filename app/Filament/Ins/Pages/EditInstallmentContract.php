@@ -77,8 +77,10 @@ class EditInstallmentContract extends Page implements HasSchemas
             'customer_name' => $this->record->customer?->name,
             'invoice_grand_total' => $invoice?->grand_total,
             'invoice_amount_paid' => $invoice?->amount_paid,
-            'invoice_balance' => $invoice?->balance,
-            'contract_total' => $invoice?->balance ?? $this->record->contract_total,
+            'invoice_balance' => $invoice ? InstallmentContractService::invoiceRemainder($invoice) : null,
+            'contract_total' => $invoice
+                ? InstallmentContractService::invoiceRemainder($invoice)
+                : $this->record->contract_total,
         ]);
     }
 
@@ -126,10 +128,12 @@ class EditInstallmentContract extends Page implements HasSchemas
 
                                         $set('customer_id', $invoice->customer_id);
                                         $set('customer_name', $invoice->customer?->name);
+                                        $remainder = InstallmentContractService::invoiceRemainder($invoice);
+
                                         $set('invoice_grand_total', $invoice->grand_total);
                                         $set('invoice_amount_paid', $invoice->amount_paid);
-                                        $set('invoice_balance', $invoice->balance);
-                                        $set('contract_total', $invoice->balance);
+                                        $set('invoice_balance', $remainder);
+                                        $set('contract_total', $remainder);
                                     }),
                                 TextInput::make('customer_name')
                                     ->label('الزبون')
@@ -225,7 +229,9 @@ class EditInstallmentContract extends Page implements HasSchemas
                                     ->id('contract_start'),
                                 TextInput::make('contract_total')
                                     ->label('قيمة العقد')
-                                    ->readOnly()
+                                    ->numeric()
+                                    ->disabled()
+                                    ->dehydrated()
                                     ->id('contract_total'),
                                 TextInput::make('installment_count')
                                     ->label('عدد الأقساط')

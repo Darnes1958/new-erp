@@ -3,6 +3,7 @@
 namespace App\Filament\Ins\Resources\InstallmentContracts;
 
 use App\Filament\Ins\Pages\EditInstallmentContract;
+use App\Filament\Ins\Resources\InstallmentContracts\Pages\CreateInstallmentContractRecord;
 use App\Filament\Ins\Resources\InstallmentContracts\Pages\EditInstallmentContractRecord;
 use App\Filament\Ins\Resources\InstallmentContracts\Pages\ListInstallmentContracts;
 use App\Filament\Ins\Resources\InstallmentContracts\Pages\ViewInstallmentContract;
@@ -10,6 +11,7 @@ use App\Filament\Ins\Resources\InstallmentContracts\Schemas\InstallmentContractF
 use App\Filament\Ins\Resources\InstallmentContracts\Schemas\InstallmentContractInfolist;
 use App\Filament\Ins\Resources\InstallmentContracts\Tables\InstallmentContractsTable;
 use App\Models\InstallmentContract;
+use App\Support\CompanySettings;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -82,6 +84,7 @@ class InstallmentContractResource extends Resource
     {
         return [
             'index' => ListInstallmentContracts::route('/'),
+            'create' => CreateInstallmentContractRecord::route('/create'),
             'view' => ViewInstallmentContract::route('/{record}'),
             'edit' => EditInstallmentContractRecord::route('/{record}/edit'),
             'edit-linked' => EditInstallmentContract::route('/{record}/edit-linked'),
@@ -90,6 +93,6 @@ class InstallmentContractResource extends Resource
 
     public static function canCreate(): bool
     {
-        return false;
+        return \App\Support\Authz::can('ادخال عقود') && ! CompanySettings::linkSalesToInstallments();
     }
 }
