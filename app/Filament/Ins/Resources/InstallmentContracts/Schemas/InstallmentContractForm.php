@@ -19,7 +19,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Builder;
 
 class InstallmentContractForm
 {
@@ -46,17 +45,19 @@ class InstallmentContractForm
                     ->required()
                     ->live()
                     ->id('sales_invoice_id')
-                    ->relationship(
-                        name: 'salesInvoice',
-                        titleAttribute: 'id',
-                        modifyQueryUsing: fn (Builder $query): Builder => InstallmentContractService::constrainEligibleSalesInvoices($query),
-                    )
+                    ->options(fn (): array => InstallmentContractService::searchEligibleInvoiceOptions(null, customerValueLabel: true))
                     ->getSearchResultsUsing(
                         fn (?string $search): array => InstallmentContractService::searchEligibleInvoiceOptions($search, customerValueLabel: true),
                     )
-                    ->getOptionLabelFromRecordUsing(
-                        fn (SalesInvoice $record): string => InstallmentContractService::invoiceCustomerValueLabel($record),
-                    )
+                    ->getOptionLabelUsing(function ($value): ?string {
+                        if (blank($value)) {
+                            return null;
+                        }
+
+                        $invoice = SalesInvoice::query()->with('customer')->find($value);
+
+                        return $invoice ? InstallmentContractService::invoiceCustomerValueLabel($invoice) : null;
+                    })
                     ->optionsLimit(50)
                     ->afterStateUpdated(function (?int $state, Set $set, Get $get, SelectField $component): void {
                         if (! $state) {

@@ -103,10 +103,16 @@ class InstallmentContractService
 
     protected static function withoutLinkedContract(Builder $query): Builder
     {
-        return $query
-            ->whereDoesntHave('installmentContract')
-            ->whereDoesntHave('installmentContractArchive')
-            ->whereDoesntHave('installmentCancelledContract');
+        $invoiceKey = $query->getModel()->getQualifiedKeyName();
+
+        foreach ([InstallmentContract::class, InstallmentContractArchive::class, InstallmentCancelledContract::class] as $contractModel) {
+            $query->whereNotIn(
+                $invoiceKey,
+                $contractModel::query()->whereNotNull('sales_invoice_id')->select('sales_invoice_id'),
+            );
+        }
+
+        return $query;
     }
 
     public static function invoiceRemainder(SalesInvoice $invoice): float
