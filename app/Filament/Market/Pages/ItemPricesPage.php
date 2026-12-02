@@ -4,6 +4,7 @@ namespace App\Filament\Market\Pages;
 
 use App\Filament\Market\Support\MarketNavigationGroup;
 use App\Models\Item;
+use App\Models\WarehouseStock;
 use App\Services\Inventory\PurchaseInventoryService;
 use App\Support\Authz;
 use App\Support\ErpNumber;
@@ -13,8 +14,11 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class ItemPricesPage extends Page implements HasTable
 {
@@ -63,11 +67,17 @@ class ItemPricesPage extends Page implements HasTable
                         'itemType',
                         'prices' => fn ($query) => $query->where('price_kind', 'sell'),
                     ])
+                    ->withSum('warehouseStocks as stock_balance', 'quantity_primary')
             )
             ->defaultSort('id')
             ->striped()
             ->searchPlaceholder('بحث برقم أو اسم الصنف')
             ->columns([
+                TextColumn::make('itemType.name')
+                    ->label('التصنيف')
+                    ->sortable()
+                    ->searchable()
+                    ->placeholder('—'),
                 TextColumn::make('id')
                     ->label('رقم الصنف')
                     ->sortable()
@@ -77,11 +87,18 @@ class ItemPricesPage extends Page implements HasTable
                     ->searchable()
                     ->sortable()
                     ->wrap(),
-                TextColumn::make('itemType.name')
-                    ->label('التصنيف')
+                TextColumn::make('stock_balance')
+                    ->label('الرصيد')
+                    ->numeric(3)
+                    ->alignEnd()
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('stock_balance', $direction))
+                    ->getStateUsing(fn (Item $record): float => (float) ($record->stock_balance ?? 0)),
+                TextColumn::make('default_buy_price')
+                    ->label('سعر الشراء')
+                    ->numeric(3)
+                    ->alignEnd()
                     ->sortable()
-                    ->searchable()
-                    ->placeholder('—'),
+                    ->visible(Authz::canViewBuyPrice()),
                 $this->priceColumn('sell_cash', 'سعر البيع نقداً', 1, $canEdit),
                 $this->priceColumn('sell_check', 'سعر البيع صك', 2, $canEdit),
                 $this->priceColumn('sell_installment', 'سعر البيع تقسيط', 3, $canEdit),
@@ -92,7 +109,23 @@ class ItemPricesPage extends Page implements HasTable
                     ->relationship('itemType', 'name')
                     ->searchable()
                     ->preload(),
-            ])
+                Filter::make('hide_zero_balances')
+                    ->label('إخفاء الأرصدة الصفرية')
+                    ->query(function (Builder $query, array $data): Builder {
+                        if (! ($data['isActive'] ?? false)) {
+                            return $query;
+                        }
+
+                        return $query->whereIn(
+                            $query->getModel()->getQualifiedKeyName(),
+                            WarehouseStock::query()
+                                ->select('item_id')
+                                ->groupBy('item_id')
+                                ->havingRaw('SUM(quantity_primary) <> 0'),
+                        );
+                    }),
+            ], layout: FiltersLayout::AboveContent)
+            ->deferFilters(false)
             ->paginated([25, 50, 100])
             ->defaultPaginationPageOption(25)
             ->emptyStateHeading('لا توجد أصناف');

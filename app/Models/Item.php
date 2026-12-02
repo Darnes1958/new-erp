@@ -53,6 +53,11 @@ class Item extends CompanyModel
         return $this->hasMany(ItemPrice::class);
     }
 
+    public function warehouseStocks(): HasMany
+    {
+        return $this->hasMany(WarehouseStock::class);
+    }
+
     public static function resolveBuyPrice(int $itemId, int $paymentMethodId): float
     {
         $price = ItemPrice::query()
