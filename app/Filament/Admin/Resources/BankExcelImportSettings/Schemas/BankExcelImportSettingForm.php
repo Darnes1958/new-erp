@@ -2,7 +2,6 @@
 
 namespace App\Filament\Admin\Resources\BankExcelImportSettings\Schemas;
 
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -17,12 +16,6 @@ class BankExcelImportSettingForm
                     ->label('اسم المصرف / الوصف')
                     ->required()
                     ->maxLength(255),
-                Select::make('payroll_bank_id')
-                    ->label('الحساب التجميعي')
-                    ->relationship('payrollBank', 'name')
-                    ->searchable()
-                    ->preload()
-                    ->required(),
                 TextInput::make('heading_row')
                     ->label('رقم سطر العنوان')
                     ->numeric()

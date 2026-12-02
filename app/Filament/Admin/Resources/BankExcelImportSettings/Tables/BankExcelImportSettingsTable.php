@@ -17,10 +17,6 @@ class BankExcelImportSettingsTable
                     ->label('الوصف')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('payrollBank.name')
-                    ->label('الحساب التجميعي')
-                    ->searchable()
-                    ->sortable(),
                 TextColumn::make('heading_row')
                     ->label('سطر العنوان')
                     ->sortable(),

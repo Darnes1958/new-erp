@@ -25,8 +25,10 @@ class ExcelImportSettingsConverter
             throw new RuntimeException("Legacy table [excel_setings] was not found on [{$adminConnection}].");
         }
 
-        if (! Schema::connection($this->target)->hasTable('bank_excel_import_settings')) {
-            throw new RuntimeException("Target table [bank_excel_import_settings] was not found on [{$this->target}].");
+        $central = (string) config('erp.central_connection', config('database.default'));
+
+        if (! Schema::connection($central)->hasTable('bank_excel_import_settings')) {
+            throw new RuntimeException("Central table [bank_excel_import_settings] was not found on [{$central}].");
         }
 
         $settings = DB::connection($adminConnection)
@@ -41,75 +43,43 @@ class ExcelImportSettingsConverter
             return 0;
         }
 
-        $payrollBankIds = DB::connection($this->target)
-            ->table('payroll_banks')
-            ->pluck('id')
-            ->map(fn ($id): int => (int) $id)
-            ->flip();
-
-        if ($payrollBankIds->isEmpty()) {
-            throw new RuntimeException("Target [{$this->target}] has no payroll banks. Convert installments first.");
-        }
-
-        $rows = $this->buildRows($adminConnection, $settings, $payrollBankIds);
+        $rows = $this->buildRows($settings);
 
         if ($rows === []) {
-            $this->log('No bank_excel_import_settings rows matched for company ['.$this->sourceCompany.'].');
+            $this->log('No bank_excel_import_settings rows could be mapped.');
 
             return 0;
         }
 
         if ($replace) {
-            DB::connection($this->target)->table('bank_excel_import_settings')->delete();
+            DB::connection($central)->table('bank_excel_import_settings')->delete();
         }
 
-        foreach (array_chunk($rows, 100) as $chunk) {
-            DB::connection($this->target)->table('bank_excel_import_settings')->insert($chunk);
+        foreach ($rows as $row) {
+            DB::connection($central)->table('bank_excel_import_settings')->updateOrInsert(
+                ['name' => $row['name']],
+                $row,
+            );
         }
 
-        $this->log('Imported '.count($rows).' bank_excel_import_settings row(s) into ['.$this->target.'].');
+        $this->log('Imported '.count($rows).' bank_excel_import_settings row(s) into ['.$central.'].');
 
         return count($rows);
     }
 
     /**
      * @param  Collection<int|string, object>  $settings
-     * @param  Collection<int, int>  $payrollBankIds
      * @return list<array<string, mixed>>
      */
-    protected function buildRows(string $adminConnection, Collection $settings, Collection $payrollBankIds): array
+    protected function buildRows(Collection $settings): array
     {
         $rows = [];
 
-        if (Schema::connection($adminConnection)->hasTable('company_tajmeehies')) {
-            $mappings = DB::connection($adminConnection)
-                ->table('company_tajmeehies')
-                ->where('company', $this->sourceCompany)
-                ->orderBy('id')
-                ->get();
-
-            foreach ($mappings as $mapping) {
-                $row = $this->mapSettingRow(
-                    $settings->get($mapping->bank_id),
-                    (int) $mapping->taj_id,
-                    $payrollBankIds,
-                );
-
-                if ($row !== null) {
-                    $rows[$row['payroll_bank_id']] = $row;
-                }
-            }
-        }
-
-        if ($rows !== []) {
-            return array_values($rows);
-        }
-
         foreach ($settings as $setting) {
-            $row = $this->mapSettingRow($setting, (int) $setting->id, $payrollBankIds);
+            $row = $this->mapSettingRow($setting);
 
             if ($row !== null) {
-                $rows[$row['payroll_bank_id']] = $row;
+                $rows[$row['name']] = $row;
             }
         }
 
@@ -117,12 +87,11 @@ class ExcelImportSettingsConverter
     }
 
     /**
-     * @param  Collection<int, int>  $payrollBankIds
      * @return array<string, mixed>|null
      */
-    protected function mapSettingRow(?object $setting, int $payrollBankId, Collection $payrollBankIds): ?array
+    protected function mapSettingRow(?object $setting): ?array
     {
-        if ($setting === null || ! $payrollBankIds->has($payrollBankId)) {
+        if ($setting === null) {
             return null;
         }
 
@@ -143,7 +112,6 @@ class ExcelImportSettingsConverter
             'column_customer_name' => $columnCustomer,
             'column_amount' => $columnAmount,
             'column_deduction_date' => $columnDate,
-            'payroll_bank_id' => $payrollBankId,
         ];
     }
 
@@ -164,7 +132,9 @@ class ExcelImportSettingsConverter
 
     protected function assertConnections(): void
     {
-        foreach ([$this->adminConnection(), $this->target] as $connection) {
+        $central = (string) config('erp.central_connection', config('database.default'));
+
+        foreach ([$this->adminConnection(), $central] as $connection) {
             if (! config("database.connections.{$connection}")) {
                 throw new RuntimeException("Database connection [{$connection}] is not configured.");
             }

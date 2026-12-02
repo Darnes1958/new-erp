@@ -16,19 +16,6 @@ return new class extends Migration
                 return;
             }
 
-            if (! Schema::connection($connection)->hasTable('bank_excel_import_settings')) {
-                Schema::connection($connection)->create('bank_excel_import_settings', function (Blueprint $table): void {
-                    $table->id();
-                    $table->string('name');
-                    $table->unsignedSmallInteger('heading_row')->default(1);
-                    $table->string('column_account_number');
-                    $table->string('column_customer_name');
-                    $table->string('column_amount');
-                    $table->string('column_deduction_date');
-                    $table->foreignId('payroll_bank_id')->constrained('payroll_banks')->noActionOnDelete();
-                });
-            }
-
             if (! Schema::connection($connection)->hasTable('deduction_import_staging_lines')) {
                 Schema::connection($connection)->create('deduction_import_staging_lines', function (Blueprint $table): void {
                     $table->id();

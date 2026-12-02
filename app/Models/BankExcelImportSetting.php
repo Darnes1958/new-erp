@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Model;
 
-class BankExcelImportSetting extends CompanyModel
+class BankExcelImportSetting extends Model
 {
     public $timestamps = false;
 
@@ -15,18 +15,17 @@ class BankExcelImportSetting extends CompanyModel
         'column_customer_name',
         'column_amount',
         'column_deduction_date',
-        'payroll_bank_id',
     ];
+
+    public function getConnectionName(): ?string
+    {
+        return (string) config('erp.central_connection', config('database.default'));
+    }
 
     protected function casts(): array
     {
         return [
             'heading_row' => 'integer',
         ];
-    }
-
-    public function payrollBank(): BelongsTo
-    {
-        return $this->belongsTo(PayrollBank::class);
     }
 }

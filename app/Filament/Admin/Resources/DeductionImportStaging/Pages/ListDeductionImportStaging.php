@@ -60,8 +60,7 @@ class ListDeductionImportStaging extends ListRecords
                         ->searchable()
                         ->preload()
                         ->live()
-                        ->required()
-                        ->visible(fn (Get $get): bool => $get('import_mode') === 'fixed'),
+                        ->required(),
                     Select::make('installment_bank_id')
                         ->label('فرع المصرف')
                         ->options(fn (Get $get): array => InstallmentBank::query()
@@ -72,8 +71,7 @@ class ListDeductionImportStaging extends ListRecords
                         ->searchable()
                         ->preload()
                         ->required()
-                        ->visible(fn (Get $get): bool => $get('import_mode') === 'fixed'
-                            && ! CompanySettings::installmentByPayrollBank()),
+                        ->visible(fn (): bool => ! CompanySettings::installmentByPayrollBank()),
                     TextInput::make('heading_row')
                         ->label('رقم سطر العنوان')
                         ->numeric()

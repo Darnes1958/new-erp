@@ -94,7 +94,7 @@ class CompanyDataConverter
 
         $tables = [
             'wrong_deduction_accounts', 'wrong_deductions', 'deduction_import_date_ranges',
-            'deduction_import_staging_lines', 'bank_excel_import_settings', 'deduction_batch_lines', 'deduction_batches',
+            'deduction_import_staging_lines', 'deduction_batch_lines', 'deduction_batches',
             'installment_suspended', 'installment_cheques', 'installment_stops_without_contract',
             'installment_stops', 'installment_surplus_archives', 'installment_surplus',
             'installment_deduction_archives', 'installment_deductions',

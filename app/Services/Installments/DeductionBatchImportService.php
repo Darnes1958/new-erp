@@ -41,7 +41,10 @@ class DeductionBatchImportService
 
         if ($mode === 'configured') {
             $setting = BankExcelImportSetting::query()->findOrFail($data['bank_excel_import_setting_id']);
-            $banks = InstallmentBankScope::resolveBankIds($setting->payroll_bank_id, null);
+            $banks = InstallmentBankScope::resolveBankIds(
+                isset($data['payroll_bank_id']) ? (int) $data['payroll_bank_id'] : null,
+                isset($data['installment_bank_id']) ? (int) $data['installment_bank_id'] : null,
+            );
 
             $context = [
                 'session_id' => (string) Str::uuid(),
