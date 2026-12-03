@@ -14,12 +14,14 @@ class PayrollBank extends CompanyModel
         'bank_main_id',
         'bank_account_id',
         'bank_ledger_from',
+        'opening_balance',
     ];
 
     protected function casts(): array
     {
         return [
             'bank_ledger_from' => 'date',
+            'opening_balance' => 'decimal:3',
         ];
     }
 

@@ -7,6 +7,7 @@ use App\Models\BankAccount;
 use App\Models\BankAccountLedgerEntry;
 use App\Models\CashBox;
 use App\Models\CashBoxLedgerEntry;
+use App\Support\CompanySettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -53,6 +54,8 @@ class PaymentAccountLedgerReportService
 
     public function bankAccountMovementQuery(?int $bankAccountId, ?string $dateFrom, ?string $dateTo = null): Builder
     {
+        $floor = $this->bankLedgerFloor($bankAccountId);
+
         return BankAccountLedgerEntry::query()
             ->select('bank_account_ledger_entries.*')
             ->selectRaw(
@@ -62,6 +65,7 @@ class PaymentAccountLedgerReportService
                     LEFT JOIN bank_account_ledger_entries AS opening
                         ON opening.bank_account_id = ba.id
                        AND opening.rep_date < ?
+                       AND (? IS NULL OR opening.rep_date >= ?)
                     WHERE ba.id = ?
                     GROUP BY ba.opening_balance
                 ), 0) + SUM(COALESCE(bank_account_ledger_entries.mden, 0) - COALESCE(bank_account_ledger_entries.daen, 0))
@@ -69,9 +73,10 @@ class PaymentAccountLedgerReportService
                         ORDER BY bank_account_ledger_entries.rep_date, bank_account_ledger_entries.idd
                         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                     ) AS running_balance',
-                [$dateFrom ?? '1900-01-01', $bankAccountId],
+                [$dateFrom ?? '1900-01-01', $floor, $floor, $bankAccountId],
             )
             ->when(filled($bankAccountId), fn (Builder $query): Builder => $query->where('bank_account_id', $bankAccountId))
+            ->when($floor, fn (Builder $query): Builder => $query->whereDate('rep_date', '>=', $floor))
             ->when(filled($dateFrom), fn (Builder $query): Builder => $query->whereDate('rep_date', '>=', $dateFrom))
             ->when(filled($dateTo), fn (Builder $query): Builder => $query->whereDate('rep_date', '<=', $dateTo))
             ->orderBy('bank_account_ledger_entries.rep_date')
@@ -100,9 +105,11 @@ class PaymentAccountLedgerReportService
             return 0;
         }
 
+        $floor = $this->bankLedgerFloor($bankAccountId);
         $openingBalance = (float) BankAccount::query()->whereKey($bankAccountId)->value('opening_balance');
         $movementBefore = (float) BankAccountLedgerEntry::query()
             ->where('bank_account_id', $bankAccountId)
+            ->when($floor, fn (Builder $query): Builder => $query->whereDate('rep_date', '>=', $floor))
             ->when(filled($dateFrom), fn (Builder $query): Builder => $query->whereDate('rep_date', '<', $dateFrom))
             ->selectRaw('COALESCE(SUM(COALESCE(mden, 0) - COALESCE(daen, 0)), 0) AS balance')
             ->value('balance');
@@ -199,9 +206,13 @@ class PaymentAccountLedgerReportService
             return ['debit' => 0, 'credit' => 0, 'balance' => 0];
         }
 
+        $floor = $this->bankLedgerFloor($bankAccountId);
+        $from = ($floor && (! filled($dateFrom) || $dateFrom < $floor)) ? $floor : $dateFrom;
+
         $row = BankAccountLedgerEntry::query()
             ->where('bank_account_id', $bankAccountId)
-            ->when(filled($dateFrom), fn (Builder $query): Builder => $query->whereDate('rep_date', '>=', $dateFrom))
+            ->when($floor, fn (Builder $query): Builder => $query->whereDate('rep_date', '>=', $floor))
+            ->when(filled($from), fn (Builder $query): Builder => $query->whereDate('rep_date', '>=', $from))
             ->when(filled($dateTo), fn (Builder $query): Builder => $query->whereDate('rep_date', '<=', $dateTo))
             ->selectRaw('COALESCE(SUM(mden), 0) AS debit, COALESCE(SUM(daen), 0) AS credit')
             ->first();
@@ -214,6 +225,21 @@ class PaymentAccountLedgerReportService
             'credit' => $credit,
             'balance' => round($debit - $credit, 3),
         ];
+    }
+
+    protected function bankLedgerFloor(?int $bankAccountId): ?string
+    {
+        if (! filled($bankAccountId) || ! CompanySettings::aggregateBankLedger()) {
+            return null;
+        }
+
+        $floor = BankAccount::query()->whereKey($bankAccountId)->value('ledger_from');
+
+        if ($floor instanceof \DateTimeInterface) {
+            return $floor->format('Y-m-d');
+        }
+
+        return filled($floor) ? (string) $floor : null;
     }
 
     /**

@@ -43,6 +43,9 @@ class CompanySettingForm
                 Toggle::make('installment_by_payroll_bank')
                     ->label('الخصم حسب المصرف التجميعي')
                     ->helperText('عند الإيقاف يُسجَّل الخصم على فرع واحد.'),
+                Toggle::make('aggregate_bank_ledger')
+                    ->label('ترصيد الحساب التجميعي')
+                    ->helperText('عند التفعيل يبدأ دفتر التجميعي والحساب الجاري من تاريخ ورصيد منقول، وتُتجاهل الحركات الأقدم في الرصيد.'),
             ])->columns(2),
             Section::make('رسائل الصفحة الرئيسية')->schema([
                 Textarea::make('user_message')

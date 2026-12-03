@@ -53,4 +53,9 @@ class CompanySettings
     {
         return static::current()?->installment_by_payroll_bank ?? true;
     }
+
+    public static function aggregateBankLedger(): bool
+    {
+        return (bool) static::current()?->aggregate_bank_ledger;
+    }
 }

@@ -141,6 +141,7 @@ class CompanyDefaultsSeeder
                 'barcode_enabled' => false,
                 'link_sales_to_installments' => false,
                 'installment_by_payroll_bank' => true,
+                'aggregate_bank_ledger' => false,
                 'auto_price_update' => false,
             ],
         );

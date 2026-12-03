@@ -15,6 +15,8 @@ use App\Models\SalaryTransaction;
 use App\Models\SupplierPayment;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use App\Support\CompanySettings;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -71,7 +73,13 @@ class BankAccountResource extends Resource
                     ->label('رصيد بداية المدة')
                     ->numeric()
                     ->default(0)
-                    ->required(),
+                    ->required()
+                    ->helperText(fn (): ?string => CompanySettings::aggregateBankLedger()
+                        ? 'عند تحديد تاريخ بداية الترصيد يصبح هذا المبلغ الرصيد المنقول، وتُستبعد الحركات الأقدم من الرصيد.'
+                        : null),
+                DatePicker::make('ledger_from')
+                    ->label('تاريخ بداية الترصيد')
+                    ->visible(fn (): bool => CompanySettings::aggregateBankLedger()),
                 Toggle::make('is_active')
                     ->label('نشط')
                     ->default(true),

@@ -3,6 +3,7 @@
 namespace App\Filament\Ins\Resources\PayrollBanks\Tables;
 
 use App\Models\PayrollBank;
+use App\Support\CompanySettings;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
@@ -32,10 +33,19 @@ class PayrollBanksTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('bankAccount.name')
-                    ->label('الحساب المصرفي')
+                    ->label('الحساب الجاري')
                     ->placeholder('—')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('bank_ledger_from')
+                    ->label('بداية الترصيد')
+                    ->date('Y-m-d')
+                    ->placeholder('—')
+                    ->visible(fn (): bool => CompanySettings::aggregateBankLedger()),
+                TextColumn::make('opening_balance')
+                    ->label('الرصيد المنقول')
+                    ->numeric(3)
+                    ->visible(fn (): bool => CompanySettings::aggregateBankLedger()),
                 TextColumn::make('installment_banks_count')
                     ->label('عدد الفروع')
                     ->counts('installmentBanks')

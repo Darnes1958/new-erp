@@ -47,6 +47,9 @@ class CompanySettingsTable
                 IconColumn::make('installment_by_payroll_bank')
                     ->label('تجميعي')
                     ->boolean(),
+                IconColumn::make('aggregate_bank_ledger')
+                    ->label('ترصيد تجميعي')
+                    ->boolean(),
             ])
             ->defaultSort('company')
             ->striped()

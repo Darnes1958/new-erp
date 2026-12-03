@@ -70,7 +70,7 @@ class DeductionBatchImportService
             ];
         }
 
-        $this->clearStagingForSession($context['session_id']);
+        $this->clearAllStagingLines();
         session([self::SESSION_KEY => $context]);
 
         return $context;
@@ -93,7 +93,7 @@ class DeductionBatchImportService
             ]);
         }
 
-        $this->clearStagingForSession($context['session_id']);
+        $this->clearAllStagingLines();
 
         $columnMap = $this->columnMapForContext($context);
 
@@ -124,6 +124,46 @@ class DeductionBatchImportService
         );
 
         $this->recordPendingDateRange($context);
+
+        return $count;
+    }
+
+    public function applySpecialDeduction(float $amount): int
+    {
+        $context = $this->currentSession();
+
+        if ($context === null) {
+            throw ValidationException::withMessages([
+                'amount' => 'يجب استيراد البيانات أولاً.',
+            ]);
+        }
+
+        $amount = round($amount, 3);
+
+        if ($amount <= 0) {
+            throw ValidationException::withMessages([
+                'amount' => 'أدخل قيمة خصم أكبر من صفر.',
+            ]);
+        }
+
+        $lines = DeductionImportStagingLine::query()
+            ->where('import_session_id', $context['session_id'])
+            ->whereNull('deduction_batch_id');
+
+        $count = (clone $lines)->count();
+
+        if ($count === 0) {
+            throw ValidationException::withMessages([
+                'amount' => 'لا توجد أسطر مستوردة لتخفيض الخصم.',
+            ]);
+        }
+
+        (clone $lines)
+            ->where('amount', '>', 0)
+            ->where('amount', '<=', $amount)
+            ->update(['amount' => 0]);
+
+        (clone $lines)->where('amount', '>', $amount)->decrement('amount', $amount);
 
         return $count;
     }
@@ -177,11 +217,7 @@ class DeductionBatchImportService
 
     public function clearCurrentSession(): void
     {
-        $context = $this->currentSession();
-
-        if ($context !== null) {
-            $this->clearStagingForSession($context['session_id']);
-        }
+        $this->clearAllStagingLines();
 
         session()->forget(self::SESSION_KEY);
     }
@@ -224,12 +260,9 @@ class DeductionBatchImportService
         ];
     }
 
-    protected function clearStagingForSession(string $sessionId): void
+    protected function clearAllStagingLines(): void
     {
-        DeductionImportStagingLine::query()
-            ->where('import_session_id', $sessionId)
-            ->whereNull('deduction_batch_id')
-            ->delete();
+        DeductionImportStagingLine::query()->delete();
     }
 
     /**

@@ -34,6 +34,7 @@ class CompanySetting extends Model
         'barcode_enabled',
         'link_sales_to_installments',
         'installment_by_payroll_bank',
+        'aggregate_bank_ledger',
         'auto_price_update',
         'user_message',
         'alert_message',
@@ -56,6 +57,7 @@ class CompanySetting extends Model
             'barcode_enabled' => 'boolean',
             'link_sales_to_installments' => 'boolean',
             'installment_by_payroll_bank' => 'boolean',
+            'aggregate_bank_ledger' => 'boolean',
             'auto_price_update' => 'boolean',
         ];
     }

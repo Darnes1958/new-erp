@@ -10,12 +10,14 @@ class BankAccount extends CompanyModel
         'name',
         'account_number',
         'opening_balance',
+        'ledger_from',
         'is_active',
     ];
 
     protected function casts(): array
     {
         return [
+            'ledger_from' => 'date',
             'is_active' => 'boolean',
         ];
     }

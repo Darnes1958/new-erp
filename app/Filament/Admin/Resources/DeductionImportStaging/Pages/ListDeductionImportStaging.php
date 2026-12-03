@@ -181,6 +181,41 @@ class ListDeductionImportStaging extends ListRecords
                         ->success()
                         ->send();
                 }),
+            Action::make('specialDeduction')
+                ->label('خصم خاص')
+                ->icon(Heroicon::OutlinedCalculator)
+                ->color('warning')
+                ->disabled(! $hasSession)
+                ->modalHeading('خصم خاص')
+                ->modalSubmitActionLabel('موافق')
+                ->modalDescription('سيتم تخفيض قيمة الخصم في كل الأسطر المستوردة بهذه القيمة.')
+                ->schema([
+                    TextInput::make('amount')
+                        ->label('قيمة الخصم')
+                        ->numeric()
+                        ->required()
+                        ->minValue(0.001)
+                        ->step(0.001),
+                ])
+                ->action(function (array $data) use ($importService): void {
+                    try {
+                        $count = $importService->applySpecialDeduction((float) $data['amount']);
+                    } catch (ValidationException $exception) {
+                        Notification::make()
+                            ->title('تعذر تطبيق الخصم الخاص')
+                            ->body(collect($exception->errors())->flatten()->first())
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    Notification::make()
+                        ->title('تم تخفيض الخصم')
+                        ->body("تم تخفيض الخصم لـ {$count} سطر.")
+                        ->success()
+                        ->send();
+                }),
         ];
     }
 

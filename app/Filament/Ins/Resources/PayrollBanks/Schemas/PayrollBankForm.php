@@ -3,6 +3,8 @@
 namespace App\Filament\Ins\Resources\PayrollBanks\Schemas;
 
 use App\Models\BankAccount;
+use App\Support\CompanySettings;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
@@ -18,7 +20,7 @@ class PayrollBankForm
     }
 
     /**
-     * @return array<int, Select|TextInput>
+     * @return array<int, Select|TextInput|DatePicker>
      */
     public static function fields(): array
     {
@@ -46,7 +48,16 @@ class PayrollBankForm
                     ->all())
                 ->searchable()
                 ->preload()
-                ->helperText('حساب الشركة الجاري في المبيعات المرتبط بهذا الحساب التجميعي'),
+                ->helperText('الحساب الجاري في المبيعات الذي تُحوَّل إليه المبالغ المحصلة'),
+            DatePicker::make('bank_ledger_from')
+                ->label('تاريخ بداية الترصيد')
+                ->visible(fn (): bool => CompanySettings::aggregateBankLedger())
+                ->helperText('الحوافظ والحركات قبل هذا التاريخ لا تدخل الدفتر، وتُعتبر داخلة في الرصيد المنقول.'),
+            TextInput::make('opening_balance')
+                ->label('الرصيد المنقول')
+                ->numeric()
+                ->default(0)
+                ->visible(fn (): bool => CompanySettings::aggregateBankLedger()),
         ];
     }
 }
