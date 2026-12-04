@@ -20,7 +20,8 @@ class InsConvertFullCommand extends Command
         {--skip-fifo : Skip FIFO rebuild (step 07)}
         {--only-sql : Skip PHP phases and run SQL scripts + FIFO + metrics (resume after SQL failure)}
         {--resume : Resume after a failed run — clears installment tables and re-imports installments + remaining steps}
-        {--from= : Continue after failure without wiping data: users (users+created_by then SQL) or sql}';
+        {--from= : Continue after failure without wiping data: users (users+created_by then SQL) or sql}
+        {--sql-from= : With --from=sql, start at this script (e.g. 04_customer_receipts.sql)}';
 
     protected $description = 'Full INS → ERP conversion in one command (schema, PHP data, SQL scripts, FIFO, metrics)';
 
@@ -111,9 +112,12 @@ class InsConvertFullCommand extends Command
                 $converter->ensureUserEmpnoForSqlScripts();
             });
 
-            $this->runPhase('Extended data (SQL)', function () use ($legacy, $target): void {
+            $this->runPhase('Extended data (SQL)', function () use ($legacy, $target, $onlySql): void {
                 $runner = new InsSqlConversionRunner($legacy, $target);
-                $runner->runAll(fn (string $message) => $this->line("  {$message}"));
+                $runner->runAll(
+                    fn (string $message) => $this->line("  {$message}"),
+                    $onlySql ? ($this->option('sql-from') ?: null) : null,
+                );
             });
 
             if (! $this->option('skip-fifo')) {

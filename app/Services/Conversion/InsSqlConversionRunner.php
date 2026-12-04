@@ -35,9 +35,22 @@ class InsSqlConversionRunner
     /**
      * @param  callable(string): void|null  $log
      */
-    public function runAll(?callable $log = null): void
+    public function runAll(?callable $log = null, ?string $fromScript = null): void
     {
-        foreach ($this->scriptOrder as $script) {
+        $scripts = $this->scriptOrder;
+        $fromScript = trim((string) $fromScript);
+
+        if ($fromScript !== '') {
+            $index = array_search($fromScript, $scripts, true);
+
+            if ($index === false) {
+                throw new RuntimeException("Unknown conversion script [{$fromScript}].");
+            }
+
+            $scripts = array_slice($scripts, $index);
+        }
+
+        foreach ($scripts as $script) {
             $this->runScript($script, $log);
         }
     }

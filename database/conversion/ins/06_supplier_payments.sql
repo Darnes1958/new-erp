@@ -39,7 +39,10 @@ INSERT INTO BenTaher_erp.dbo.supplier_payments (
 )
 SELECT
     t.tran_no,
-    t.tran_date,
+    CASE
+        WHEN t.tran_date >= CONVERT(date, '17530101') THEN t.tran_date
+        ELSE DATEFROMPARTS(2013, MONTH(t.tran_date), DAY(t.tran_date))
+    END,
     t.jeha,
     CASE
         WHEN t.order_no > 0
@@ -57,8 +60,20 @@ SELECT
     CASE WHEN CASE t.tran_type WHEN 2 THEN 3 WHEN 3 THEN 2 ELSE ISNULL(t.tran_type, 1) END = 2 THEN 1 END,
     NULL,
     COALESCE(u.id, @FallbackUserId),
-    COALESCE(t.inp_date, t.tran_date, GETDATE()),
-    COALESCE(t.inp_date, t.tran_date, GETDATE())
+    CONVERT(datetime, COALESCE(
+        CASE WHEN t.inp_date >= CONVERT(date, '17530101') THEN t.inp_date END,
+        CASE
+            WHEN t.tran_date >= CONVERT(date, '17530101') THEN t.tran_date
+            ELSE DATEFROMPARTS(2013, MONTH(t.tran_date), DAY(t.tran_date))
+        END
+    )),
+    CONVERT(datetime, COALESCE(
+        CASE WHEN t.inp_date >= CONVERT(date, '17530101') THEN t.inp_date END,
+        CASE
+            WHEN t.tran_date >= CONVERT(date, '17530101') THEN t.tran_date
+            ELSE DATEFROMPARTS(2013, MONTH(t.tran_date), DAY(t.tran_date))
+        END
+    ))
 FROM BenTaher.dbo.trans AS t
 INNER JOIN BenTaher.dbo.jeha AS j ON j.jeha_no = t.jeha AND j.jeha_type = 2
 LEFT JOIN new_erp.dbo.users AS u ON u.company = @TargetCompany AND u.empno = t.emp

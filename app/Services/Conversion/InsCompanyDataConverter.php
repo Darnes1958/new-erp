@@ -529,10 +529,42 @@ class InsCompanyDataConverter
             ])->all();
         }
 
+        $buyPrices = $this->uniqueItemPrices($buyPrices);
+        $sellPrices = $this->uniqueItemPrices($sellPrices);
+
         $this->insertRows('item_prices', $buyPrices);
         $this->insertRows('item_prices', $sellPrices);
 
         $this->log('Converted '.count($buyPrices).' buy price(s) and '.count($sellPrices).' sell price(s).');
+    }
+
+    /**
+     * Legacy item_price_buy / item_price_sell can repeat the same item and price type.
+     * The ERP unique key is (item, payment method, buy|sell); the latest rec_no wins.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    protected function uniqueItemPrices(array $rows): array
+    {
+        $unique = [];
+        $dropped = 0;
+
+        foreach ($rows as $row) {
+            $key = $row['item_id'].'|'.$row['payment_method_id'].'|'.$row['price_kind'];
+
+            if (isset($unique[$key])) {
+                $dropped++;
+            }
+
+            $unique[$key] = $row;
+        }
+
+        if ($dropped > 0) {
+            $this->log("Skipped {$dropped} duplicate item price row(s); kept the latest source row.");
+        }
+
+        return array_values($unique);
     }
 
     protected function convertSales(): void

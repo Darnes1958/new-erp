@@ -428,19 +428,9 @@ class CompanyDataConverter
             'updated_at' => $row->updated_at,
         ])->all());
 
-        $this->insertWithIdentity('item_barcodes', $this->sourceQuery('barcodes')->map(function ($row) {
-            $item = DB::connection($this->source)->table('items')->where('id', $row->item_id)->first();
+        $this->insertWithIdentity('item_barcodes', $this->itemBarcodeRows());
 
-            return [
-                'id' => (int) $row->id,
-                'item_id' => (int) $row->item_id,
-                'barcode' => (string) ($item->barcode ?? $row->item_id),
-                'created_at' => $row->created_at,
-                'updated_at' => $row->updated_at,
-            ];
-        })->all());
-
-        $buyPrices = $this->sourceQuery('price_buys')->map(fn ($row) => [
+        $buyPrices = $this->uniqueItemPrices($this->sourceQuery('price_buys')->map(fn ($row) => [
             'item_id' => (int) $row->item_id,
             'payment_method_id' => (int) $row->price_type_id,
             'price_kind' => 'buy',
@@ -448,9 +438,9 @@ class CompanyDataConverter
             'price_secondary' => $row->price2 ?? 0,
             'created_at' => $row->created_at,
             'updated_at' => $row->updated_at,
-        ])->all();
+        ])->all());
 
-        $sellPrices = $this->sourceQuery('price_sells')->map(fn ($row) => [
+        $sellPrices = $this->uniqueItemPrices($this->sourceQuery('price_sells')->map(fn ($row) => [
             'item_id' => (int) $row->item_id,
             'payment_method_id' => (int) $row->price_type_id,
             'price_kind' => 'sell',
@@ -458,7 +448,7 @@ class CompanyDataConverter
             'price_secondary' => $row->price2 ?? 0,
             'created_at' => $row->created_at,
             'updated_at' => $row->updated_at,
-        ])->all();
+        ])->all());
 
         $this->insertRows('item_prices', $buyPrices);
         $this->insertRows('item_prices', $sellPrices);
@@ -1107,6 +1097,115 @@ class CompanyDataConverter
             'created_at' => $row->created_at,
             'updated_at' => $row->updated_at,
         ])->all();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected function itemBarcodeRows(): array
+    {
+        $itemIds = array_fill_keys(
+            $this->sourceQuery('items')->map(fn ($row) => (int) $row->id)->all(),
+            true,
+        );
+        $idIsBarcode = in_array($this->sourceColumnType('barcodes', 'id'), ['nvarchar', 'varchar', 'nchar', 'char'], true);
+        $rows = [];
+        $seenIds = [];
+        $seenBarcodes = [];
+        $nextId = 1;
+        $skipped = 0;
+
+        foreach ($this->sourceQuery('barcodes') as $row) {
+            $itemId = (int) $row->item_id;
+
+            if (! isset($itemIds[$itemId])) {
+                $skipped++;
+
+                continue;
+            }
+
+            if ($idIsBarcode) {
+                $barcode = trim((string) $row->id);
+
+                if ($barcode === '' || isset($seenBarcodes[$barcode])) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $seenBarcodes[$barcode] = true;
+                $rows[] = [
+                    'id' => $nextId++,
+                    'item_id' => $itemId,
+                    'barcode' => mb_substr($barcode, 0, 255),
+                    'created_at' => $row->created_at,
+                    'updated_at' => $row->updated_at,
+                ];
+
+                continue;
+            }
+
+            $id = (int) $row->id;
+
+            if ($id <= 0 || isset($seenIds[$id])) {
+                $skipped++;
+
+                continue;
+            }
+
+            $item = DB::connection($this->source)->table('items')->where('id', $itemId)->first();
+            $barcode = trim((string) ($item->barcode ?? $itemId));
+
+            if ($barcode === '' || isset($seenBarcodes[$barcode])) {
+                $skipped++;
+
+                continue;
+            }
+
+            $seenIds[$id] = true;
+            $seenBarcodes[$barcode] = true;
+            $rows[] = [
+                'id' => $id,
+                'item_id' => $itemId,
+                'barcode' => mb_substr($barcode, 0, 255),
+                'created_at' => $row->created_at,
+                'updated_at' => $row->updated_at,
+            ];
+        }
+
+        if ($skipped > 0) {
+            $this->log("Skipped {$skipped} item barcode row(s).");
+        }
+
+        return $rows;
+    }
+
+    protected function sourceColumnType(string $table, string $column): string
+    {
+        $row = DB::connection($this->source)->selectOne(
+            'SELECT t.name AS type_name
+             FROM sys.columns c
+             JOIN sys.types t ON c.user_type_id = t.user_type_id
+             WHERE c.object_id = OBJECT_ID(?) AND c.name = ?',
+            [$table, $column],
+        );
+
+        return strtolower((string) ($row->type_name ?? ''));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    protected function uniqueItemPrices(array $rows): array
+    {
+        $unique = [];
+
+        foreach ($rows as $row) {
+            $unique[$row['item_id'].'|'.$row['payment_method_id'].'|'.$row['price_kind']] = $row;
+        }
+
+        return array_values($unique);
     }
 
     protected function sourceQuery(string $table): Collection
