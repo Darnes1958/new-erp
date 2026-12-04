@@ -13,6 +13,7 @@ use App\Exports\Market\PurchaseInvoicesExport;
 use App\Exports\Market\SalesInvoicesExport;
 use App\Exports\Market\SupplierBalancesExport;
 use App\Exports\Market\SupplierMovementExport;
+use App\Exports\Market\WarehouseStockCostSummaryExport;
 use App\Exports\Market\WarehouseStockExport;
 use App\Enums\ReceiptListKind;
 use App\Models\OurCompany;
@@ -135,6 +136,26 @@ class MarketExcelService
                 multiWarehouse: $multiWarehouse,
             ),
             'warehouse-stock.xlsx',
+        );
+    }
+
+    /**
+     * @param  Collection<int, object>  $rows
+     * @param  array{buy_total: float, cost_total: float, cash_sell_total: float, installment_sell_total: float}  $summary
+     */
+    public function warehouseStockCostSummary(
+        Collection $rows,
+        string $reportTitle,
+        array $summary,
+    ): BinaryFileResponse {
+        return \Maatwebsite\Excel\Facades\Excel::download(
+            new WarehouseStockCostSummaryExport(
+                rows: $rows,
+                company: OurCompany::forCurrentUser(),
+                reportTitle: $reportTitle,
+                summary: $summary,
+            ),
+            'warehouse-stock-cost-summary.xlsx',
         );
     }
 

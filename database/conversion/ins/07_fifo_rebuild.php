@@ -9,6 +9,11 @@
  * INS note: purchases land in storage (st_no) while most sales are from
  * showrooms (10000+hall). Use company-wide FIFO per item (ignore warehouse).
  *
+ * Sales with no remaining purchase layer get an opening purchase line.
+ * Its cost is taken from the stored line profit (sell_tran.rebh), because the
+ * item's current price_cost is the latest average, not the cost at sale time.
+ * The layer is consumed immediately and is not tied to a supplier.
+ *
  * Usage: php database/conversion/ins/07_fifo_rebuild.php BenTaher BenTaher_erp
  */
 
@@ -21,10 +26,22 @@ $legacy = $argv[1] ?? 'BenTaher';
 $target = $argv[2] ?? 'BenTaher_erp';
 
 $db = DB::connection($target);
+$legacyDb = DB::connection($legacy);
+$openingNote = 'رصيد افتتاحي لتغطية البيع بدون طبقة شراء';
 
 echo "FIFO rebuild: {$legacy} → {$target}".PHP_EOL;
 
 $db->table('fifo_allocations')->delete();
+
+$openingInvoiceIds = $db->table('purchase_invoices')
+    ->where('notes', $openingNote)
+    ->pluck('id');
+
+if ($openingInvoiceIds->isNotEmpty()) {
+    $db->table('purchase_invoice_lines')->whereIn('purchase_invoice_id', $openingInvoiceIds)->delete();
+    $db->table('purchase_invoices')->whereIn('id', $openingInvoiceIds)->delete();
+    echo '  removed previous opening purchase layer(s)'.PHP_EOL;
+}
 
 $db->statement('
     UPDATE pil
@@ -51,9 +68,36 @@ $lines = $db->table('sales_invoice_lines as sil')
         'si.warehouse_id',
     ]);
 
+$legacyRebh = [];
+$legacyDb->table('sell_tran')->select('rec_no', 'rebh')->orderBy('rec_no')->chunk(5000, function ($rows) use (&$legacyRebh): void {
+    foreach ($rows as $row) {
+        $legacyRebh[(int) $row->rec_no] = (float) $row->rebh;
+    }
+});
+$buyPrices = $db->table('items')->pluck('default_buy_price', 'id');
+$warehouseId = (int) $db->table('warehouses')->orderBy('id')->value('id');
+$paymentMethodId = (int) ($db->table('payment_methods')->where('code', 'cash')->value('id')
+    ?? $db->table('payment_methods')->orderBy('id')->value('id'));
+$now = now();
+
+$openingInvoiceId = $db->table('purchase_invoices')->insertGetId([
+    'invoice_date' => '2000-01-01',
+    'supplier_id' => null,
+    'payment_method_id' => $paymentMethodId,
+    'warehouse_id' => $warehouseId,
+    'lines_subtotal' => 0,
+    'discount' => 0,
+    'amount_paid' => 0,
+    'balance' => 0,
+    'notes' => $openingNote,
+    'created_at' => $now,
+    'updated_at' => $now,
+]);
+
 $total = $lines->count();
 $fifoRows = 0;
-$failures = 0;
+$openedLines = 0;
+$openedValue = 0.0;
 $processed = 0;
 
 foreach ($lines as $line) {
@@ -108,7 +152,45 @@ foreach ($lines as $line) {
     }
 
     if ($remaining > 0.0001) {
-        $failures++;
+        $historicalRebh = $legacyRebh[(int) $line->id] ?? null;
+        if ($historicalRebh === null) {
+            $unitCost = round((float) ($buyPrices[$line->item_id] ?? 0), 3);
+        } else {
+            $shortProfit = $historicalRebh - $profit;
+            $unitCost = round((float) $line->unit_price_primary - ($shortProfit / $remaining), 3);
+        }
+        $lineTotal = round($remaining * $unitCost, 3);
+        $purchaseLineId = $db->table('purchase_invoice_lines')->insertGetId([
+            'purchase_invoice_id' => $openingInvoiceId,
+            'item_id' => $line->item_id,
+            'barcode' => (string) $line->item_id,
+            'qty_primary' => $remaining,
+            'qty_secondary' => 0,
+            'unit_cost_primary' => $unitCost,
+            'line_cost_total' => $lineTotal,
+            'remaining_qty_primary' => 0,
+            'remaining_qty_secondary' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $db->table('fifo_allocations')->insert([
+            'purchase_invoice_id' => $openingInvoiceId,
+            'purchase_invoice_line_id' => $purchaseLineId,
+            'sales_invoice_id' => $line->sales_invoice_id,
+            'sales_invoice_line_id' => $line->id,
+            'item_id' => $line->item_id,
+            'qty_primary' => $remaining,
+            'qty_secondary' => 0,
+            'unit_cost' => $unitCost,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $profit += ((float) $line->unit_price_primary - $unitCost) * $remaining;
+        $openedValue += $lineTotal;
+        $openedLines++;
+        $fifoRows++;
     }
 
     $db->table('sales_invoice_lines')
@@ -120,7 +202,18 @@ foreach ($lines as $line) {
     }
 }
 
+if ($openedLines === 0) {
+    $db->table('purchase_invoices')->where('id', $openingInvoiceId)->delete();
+} else {
+    $db->table('purchase_invoices')->where('id', $openingInvoiceId)->update([
+        'lines_subtotal' => round($openedValue, 3),
+        'amount_paid' => round($openedValue, 3),
+        'updated_at' => now(),
+    ]);
+}
+
 echo "Done.".PHP_EOL;
 echo "  sales lines processed : {$processed}".PHP_EOL;
 echo "  fifo_allocations      : {$fifoRows}".PHP_EOL;
-echo "  lines short on stock  : {$failures}".PHP_EOL;
+echo "  opening purchase lines: {$openedLines}".PHP_EOL;
+echo "  opening purchase value: ".round($openedValue, 3).PHP_EOL;
