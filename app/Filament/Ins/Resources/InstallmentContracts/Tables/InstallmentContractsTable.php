@@ -11,7 +11,9 @@ use App\Models\InstallmentBank;
 use App\Models\InstallmentContract;
 use App\Models\PayrollBank;
 use App\Services\Installments\InstallmentStopService;
+use App\Services\Pdf\InstallmentContractPdfService;
 use App\Support\CompanySettings;
+use App\Support\PdfDownload;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -176,6 +178,15 @@ class InstallmentContractsTable
                     }),
             ])
             ->recordActions([
+                Action::make('printContract')
+                    ->iconButton()
+                    ->icon('heroicon-o-printer')
+                    ->color('info')
+                    ->iconSize(IconSize::Small)
+                    ->tooltip('طباعة العقد')
+                    ->action(fn (InstallmentContract $record) => PdfDownload::streamed(
+                        app(InstallmentContractPdfService::class)->contractFormReport($record),
+                    )),
                 InstallmentContractViewModalAction::make(),
                 Action::make('edit')
                     ->iconButton()
