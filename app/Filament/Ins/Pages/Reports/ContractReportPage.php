@@ -204,6 +204,13 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
                     ->state(fn (): ?string => $this->contract ? number_format((float) $this->contract->contract_total, 3, '.', ',') : null)
                     ->label('قيمة العقد')
                     ->columnSpan(2),
+                TextEntry::make('merged_from_previous')
+                    ->state(fn (): ?string => $this->contract?->mergedFromPreviousLabel())
+                    ->label('مدمج من عقد سابق')
+                    ->color('warning')
+                    ->weight(FontWeight::Bold)
+                    ->visible(fn (): bool => $this->contract?->mergedFromPreviousLabel() !== null)
+                    ->columnSpan(2),
                 TextEntry::make('installment_count')
                     ->state(fn (): ?int => $this->contract?->installment_count)
                     ->label('عدد الأقساط')
@@ -211,6 +218,11 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
                 TextEntry::make('installment_amount')
                     ->state(fn (): ?string => $this->contract ? number_format((float) $this->contract->installment_amount, 3, '.', ',') : null)
                     ->label('القسط')
+                    ->columnSpan(2),
+                TextEntry::make('cheques_in')
+                    ->state(fn (): ?int => (int) ($this->contract?->cheques_in ?? 0))
+                    ->label('عدد الصكوك المستلمة')
+                    ->visible(fn (): bool => (int) ($this->contract?->cheques_in ?? 0) > 0)
                     ->columnSpan(2),
                 TextEntry::make('total_paid')
                     ->state(fn (): ?string => $this->contract ? number_format((float) $this->contract->total_paid, 3, '.', ',') : null)
@@ -442,8 +454,15 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
             return null;
         }
 
-        return $this->getCustomerArchiveContracts()
+        $archive = $this->getCustomerArchiveContracts()
             ->firstWhere('id', $this->selectedArchiveContractId);
+
+        $archive?->load([
+            'deductions' => fn ($query) => $query->orderBy('sequence')->orderBy('id'),
+            'salesInvoice.lines.item',
+        ]);
+
+        return $archive;
     }
 
     /**
@@ -469,8 +488,15 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
             return null;
         }
 
-        return $this->getCustomerOtherActiveContracts()
+        $contract = $this->getCustomerOtherActiveContracts()
             ->firstWhere('id', $this->selectedActiveContractId);
+
+        $contract?->load([
+            'deductions' => fn ($query) => $query->orderBy('sequence')->orderBy('id'),
+            'salesInvoice.lines.item',
+        ]);
+
+        return $contract;
     }
 
     public function loadContractFromInput(?string $value): void
@@ -502,7 +528,7 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
         }
 
         $contract = InstallmentContract::query()
-            ->with(['customer', 'installmentBank', 'payrollBank', 'surpluses'])
+            ->with(['customer', 'installmentBank', 'payrollBank', 'surpluses', 'salesInvoice.lines.item'])
             ->find($contractId);
 
         if (! $contract) {

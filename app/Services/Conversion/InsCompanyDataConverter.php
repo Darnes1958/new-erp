@@ -796,6 +796,18 @@ class InsCompanyDataConverter
 
             $this->log('Converted '.$archivedDeductionCount.' archived installment deduction(s) (non-zero ksm only).');
         }
+
+        $this->fillMergedContractAmounts();
+    }
+
+    protected function fillMergedContractAmounts(): void
+    {
+        try {
+            $stats = (new MergedContractAmountConverter)->convert($this->target, $this->source);
+            $this->log("Merged contract amounts: {$stats['with_amount']} with a value, {$stats['linked']} linked.");
+        } catch (RuntimeException $exception) {
+            $this->log($exception->getMessage());
+        }
     }
 
     /**
@@ -1024,6 +1036,8 @@ class InsCompanyDataConverter
             'total_paid' => $row->sul_pay ?? 0,
             'balance' => $row->raseed ?? 0,
             'sales_invoice_id' => filled($row->order_no ?? null) ? (int) $row->order_no : null,
+            'previous_contract_id' => filled($row->last_order ?? null) && (int) $row->last_order > 0 ? (int) $row->last_order : null,
+            'merged_amount' => 0,
             'cheques_in' => (int) ($row->chk_in ?? 0),
             'cheques_out' => (int) ($row->chk_out ?? 0),
             'last_deduction_month' => null,

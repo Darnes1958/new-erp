@@ -1,10 +1,6 @@
 @extends('pdf.installments.layout')
 
 @section('content')
-    <div style="position: absolute; left: 24px; top: 18px; font-size: 11pt;">
-        تاريخ الطباعة : {{ now()->toDateString() }}
-    </div>
-
     <div style="text-align: center; margin-bottom: 12px;">
         <label style="font-size: 14pt;">{{ $reportTitle }}</label>
     </div>

@@ -12,6 +12,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 class SalesHeaderForm
@@ -38,7 +39,11 @@ class SalesHeaderForm
                     ->label('الزبون')
                     ->searchable()
                     ->preload()
-                    ->relationship('customer', 'name')
+                    ->relationship(
+                        'customer',
+                        'name',
+                        modifyQueryUsing: fn (Builder $query): Builder => $query->orderByDesc($query->qualifyColumn('id')),
+                    )
                     ->live()
                     ->required()
                     ->inlineLabel()
@@ -95,6 +100,7 @@ class SalesHeaderForm
                 Hidden::make('payment_method_id')
                     ->visible(fn () => $page->usesMinimalSalesHeader()),
                 Toggle::make('is_retail')
+                    ->id('is_retail')
                     ->label('بيع قطاعي')
                     ->columnSpan(2)
                     ->inlineLabel()
@@ -116,6 +122,7 @@ class SalesHeaderForm
                     ->readOnly()
                     ->visible(fn () => ! $page->usesMinimalSalesHeader()),
                 TextInput::make('extra_cost')
+                    ->id('extra_cost')
                     ->label('تكاليف إضافية')
                     ->columnSpan(2)
                     ->inlineLabel()
@@ -125,6 +132,7 @@ class SalesHeaderForm
                     ->visible(fn () => ! $page->usesMinimalSalesHeader())
                     ->afterStateUpdated(fn () => $page->refreshPaymentTotals()),
                 TextInput::make('rate_markup')
+                    ->id('rate_markup')
                     ->label('النسبة %')
                     ->columnSpan(2)
                     ->inlineLabel()
@@ -140,6 +148,7 @@ class SalesHeaderForm
                     ->readOnly()
                     ->visible(fn () => ! $page->usesMinimalSalesHeader() && $page->usesInstallmentMarkup()),
                 TextInput::make('discount')
+                    ->id('discount')
                     ->label('خصم')
                     ->columnSpan(2)
                     ->inlineLabel()
@@ -150,6 +159,7 @@ class SalesHeaderForm
                     ->extraInputAttributes(['wire:keydown.enter' => 'updatePay'])
                     ->afterStateUpdated(fn () => $page->refreshPaymentTotals()),
                 TextInput::make('amount_paid')
+                    ->id('amount_paid')
                     ->label('المدفوع')
                     ->columnSpan(2)
                     ->inlineLabel()
@@ -172,6 +182,7 @@ class SalesHeaderForm
                     ->readOnly()
                     ->visible(fn () => ! $page->usesMinimalSalesHeader()),
                 TextInput::make('notes')
+                    ->id('notes')
                     ->hiddenLabel()
                     ->prefix('ملاحظات')
                     ->columnSpanFull()

@@ -31,6 +31,13 @@
 </head>
 <body>
 <div>
+    @include('pdf.partials.company-header', [
+        'company' => $company ?? null,
+        'nameSize' => '16pt',
+        'suffixSize' => '12pt',
+        'addressSize' => '12pt',
+    ])
+
     @foreach ($items as $item)
         <table width="60%" align="right">
             <thead style="font-family: DejaVu Sans, sans-serif; margin-top: 8px;">

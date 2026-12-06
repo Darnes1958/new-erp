@@ -209,6 +209,11 @@ class ArchiveContractReportPage extends Page implements HasActions, HasSchemas, 
                     ->state(fn (): ?string => $this->archive ? number_format((float) $this->archive->installment_amount, 3, '.', ',') : null)
                     ->label('القسط')
                     ->columnSpan(2),
+                TextEntry::make('cheques_in')
+                    ->state(fn (): ?int => (int) ($this->archive?->cheques_in ?? 0))
+                    ->label('عدد الصكوك المستلمة')
+                    ->visible(fn (): bool => (int) ($this->archive?->cheques_in ?? 0) > 0)
+                    ->columnSpan(2),
                 TextEntry::make('total_paid')
                     ->state(fn (): ?string => $this->archive ? number_format((float) $this->archive->total_paid, 3, '.', ',') : null)
                     ->label('المدفوع')
@@ -716,7 +721,14 @@ class ArchiveContractReportPage extends Page implements HasActions, HasSchemas, 
             return null;
         }
 
-        return $this->getCustomerActiveContracts()
+        $contract = $this->getCustomerActiveContracts()
             ->firstWhere('id', $this->selectedActiveContractId);
+
+        $contract?->load([
+            'deductions' => fn ($query) => $query->orderBy('sequence')->orderBy('id'),
+            'salesInvoice.lines.item',
+        ]);
+
+        return $contract;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMergedContractAmount;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class InstallmentContractArchive extends CompanyModel
 {
+    use HasMergedContractAmount;
+
     public $incrementing = false;
 
     protected $fillable = [
@@ -26,6 +29,8 @@ class InstallmentContractArchive extends CompanyModel
         'total_paid',
         'balance',
         'sales_invoice_id',
+        'previous_contract_id',
+        'merged_amount',
         'cheques_in',
         'cheques_out',
         'archived_at',
@@ -39,6 +44,8 @@ class InstallmentContractArchive extends CompanyModel
             'contract_start' => 'date',
             'contract_end' => 'date',
             'archived_at' => 'date',
+            'previous_contract_id' => 'integer',
+            'merged_amount' => 'decimal:3',
         ];
     }
 

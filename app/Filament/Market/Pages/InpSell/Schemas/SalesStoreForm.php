@@ -23,12 +23,14 @@ class SalesStoreForm
             ->columns(1)
             ->components([
                 Select::make('bank_account_id')
+                    ->id('bank_account_id')
                     ->options(fn () => BankAccount::query()->where('is_active', true)->pluck('name', 'id'))
                     ->label('المصرف')
                     ->columnSpanFull()
                     ->searchable()
                     ->visible(fn () => $page->work->amount_paid > 0 && $page->work->payment_method_id == 2),
                 Select::make('cash_box_id')
+                    ->id('cash_box_id')
                     ->options(fn () => CashBox::query()->where('is_active', true)->pluck('name', 'id'))
                     ->label('الخزينة')
                     ->columnSpanFull()
@@ -36,6 +38,7 @@ class SalesStoreForm
                     ->visible(fn () => $page->work->amount_paid > 0 && $page->work->payment_method_id == 1),
                 Group::make([
                     Checkbox::make('print_after_store')
+                        ->id('print_after_store')
                         ->label('طباعة بعد التخزين')
                         ->default(fn (): bool => CompanyPreferences::printAfterStoreSales())
                         ->inline()
@@ -45,6 +48,7 @@ class SalesStoreForm
                                 ->exists()),
                     Actions::make([
                         Action::make('store')
+                            ->extraAttributes(['id' => 'store_invoice'])
                             ->label(fn () => $page->isEditMode() ? 'حفظ التعديلات' : 'تخزين')
                             ->icon(fn () => $page->isEditMode() ? 'heroicon-m-check' : 'heroicon-m-plus')
                             ->button()

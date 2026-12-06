@@ -126,6 +126,67 @@
         border-color: rgb(75 85 99);
         color: rgb(229 231 235);
     }
+
+    .ins-contract-view-modal__items {
+        margin-top: 1.1rem;
+    }
+
+    .ins-contract-view-modal__items-title {
+        margin-bottom: 0.4rem;
+        color: rgb(29 78 216);
+        font-size: 0.88rem;
+        font-weight: 700;
+    }
+
+    .ins-contract-view-modal__items-empty {
+        color: rgb(107 114 128);
+        font-size: 0.8rem;
+    }
+
+    .ins-contract-view-modal__items-wrap {
+        overflow: auto;
+        max-height: 14rem;
+        border: 1px solid rgb(209 213 219);
+        border-radius: 0.5rem;
+    }
+
+    .ins-contract-view-modal__items-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.75rem;
+    }
+
+    .ins-contract-view-modal__items-table th,
+    .ins-contract-view-modal__items-table td {
+        padding: 0.28rem 0.4rem;
+        border-bottom: 1px solid rgb(229 231 235);
+        text-align: center;
+    }
+
+    .ins-contract-view-modal__items-table th {
+        position: sticky;
+        top: 0;
+        background: #9dc1d3;
+        font-weight: 700;
+    }
+
+    .dark .ins-contract-view-modal__items-title {
+        color: rgb(147 197 253);
+    }
+
+    .dark .ins-contract-view-modal__items-empty {
+        color: rgb(156 163 175);
+    }
+
+    .dark .ins-contract-view-modal__items-wrap {
+        border-color: rgb(75 85 99);
+    }
+
+    .dark .ins-contract-view-modal__items-table th,
+    .dark .ins-contract-view-modal__items-table td {
+        border-bottom-color: rgb(55 65 81);
+        color: rgb(243 244 246);
+    }
 </style>
 
 <div class="ins-contract-modal ins-contract-view-modal">
@@ -163,6 +224,12 @@
                 <span class="ins-contract-view-modal__label">قيمة العقد</span>
                 <span class="ins-contract-view-modal__value">{{ $money($contract?->contract_total) }}</span>
             </div>
+            @if ($contract?->mergedFromPreviousLabel())
+                <div>
+                    <span class="ins-contract-view-modal__label">مدمج من عقد سابق</span>
+                    <span class="ins-contract-view-modal__value">{{ $contract->mergedFromPreviousLabel() }}</span>
+                </div>
+            @endif
             <div>
                 <span class="ins-contract-view-modal__label">عدد الأقساط</span>
                 <span class="ins-contract-view-modal__value">{{ $contract?->installment_count ?? '—' }}</span>
@@ -171,6 +238,12 @@
                 <span class="ins-contract-view-modal__label">قيمة القسط</span>
                 <span class="ins-contract-view-modal__value">{{ $money($contract?->installment_amount) }}</span>
             </div>
+            @if ((int) ($contract?->cheques_in ?? 0) > 0)
+                <div>
+                    <span class="ins-contract-view-modal__label">عدد الصكوك المستلمة</span>
+                    <span class="ins-contract-view-modal__value">{{ (int) $contract->cheques_in }}</span>
+                </div>
+            @endif
             <div>
                 <span class="ins-contract-view-modal__label">المدفوع</span>
                 <span class="ins-contract-view-modal__value">{{ $money($contract?->total_paid) }}</span>
@@ -199,6 +272,36 @@
                 <div class="ins-contract-view-modal__detail--full">
                     <span class="ins-contract-view-modal__label">ملاحظات</span>
                     <span class="ins-contract-view-modal__value">{{ $contract->notes }}</span>
+                </div>
+            @endif
+        </div>
+
+        <div class="ins-contract-view-modal__items">
+            <div class="ins-contract-view-modal__items-title">
+                أصناف الفاتورة @if ($contract?->sales_invoice_id) {{ $contract->sales_invoice_id }} @endif
+            </div>
+            @if ($contract?->salesInvoice?->lines?->isEmpty() ?? true)
+                <div class="ins-contract-view-modal__items-empty">لا توجد أصناف مرتبطة بهذا العقد.</div>
+            @else
+                <div class="ins-contract-view-modal__items-wrap">
+                    <table class="ins-contract-view-modal__items-table">
+                        <thead>
+                        <tr>
+                            <th>الاسم</th>
+                            <th>الكمية</th>
+                            <th>السعر</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach ($contract->salesInvoice->lines as $line)
+                            <tr>
+                                <td style="text-align: right;">{{ $line->item?->name }}</td>
+                                <td>{{ \App\Support\ErpNumber::quantity($line->qty_primary) }}</td>
+                                <td>{{ \App\Support\ErpNumber::money($line->unit_price_primary) }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
                 </div>
             @endif
         </div>

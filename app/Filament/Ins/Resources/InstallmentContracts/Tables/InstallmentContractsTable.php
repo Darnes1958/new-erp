@@ -39,6 +39,10 @@ class InstallmentContractsTable
                     ->label('الرقم')
                     ->sortable()
                     ->searchable(),
+                TextColumn::make('contract_start')
+                    ->label('تاريخ العقد')
+                    ->date('Y-m-d')
+                    ->sortable(),
                 TextColumn::make('customer.name')
                     ->label('الزبون')
                     ->sortable()
@@ -46,6 +50,9 @@ class InstallmentContractsTable
                 TextColumn::make('installmentBank.name')
                     ->label('المصرف')
                     ->sortable(),
+                TextColumn::make('bank_account_number')
+                    ->label('رقم الحساب')
+                    ->searchable(),
                 TextColumn::make('contract_total')
                     ->label('قيمة العقد')
                     ->numeric(3)
@@ -59,10 +66,6 @@ class InstallmentContractsTable
                     ->sortable(),
                 TextColumn::make('installments_remaining')
                     ->label('متبقي')
-                    ->sortable(),
-                TextColumn::make('next_installment_date')
-                    ->label('قسط قادم')
-                    ->date()
                     ->sortable(),
             ])
             ->defaultSort('id', 'desc')

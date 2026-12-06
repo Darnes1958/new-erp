@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMergedContractAmount;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class InstallmentCancelledContract extends CompanyModel
 {
+    use HasMergedContractAmount;
+
     protected $table = 'installment_contracts_cancelled';
 
     public $incrementing = false;
@@ -27,6 +30,8 @@ class InstallmentCancelledContract extends CompanyModel
         'total_paid',
         'balance',
         'sales_invoice_id',
+        'previous_contract_id',
+        'merged_amount',
         'cheques_in',
         'cheques_out',
         'last_deduction_month',
@@ -50,6 +55,8 @@ class InstallmentCancelledContract extends CompanyModel
             'last_deduction_month' => 'date',
             'next_installment_date' => 'date',
             'cancelled_at' => 'date',
+            'previous_contract_id' => 'integer',
+            'merged_amount' => 'decimal:3',
         ];
     }
 

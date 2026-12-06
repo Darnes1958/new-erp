@@ -154,7 +154,8 @@ class EditInstallmentContract extends Page implements HasSchemas
                                     ->disabled()
                                     ->dehydrated(false),
                             ])
-                            ->columns(5),
+                            ->columns(5)
+                            ->columnSpan(1),
                         Section::make()
                             ->schema([
                                 TextInput::make('id')
@@ -273,9 +274,10 @@ class EditInstallmentContract extends Page implements HasSchemas
                                         ->url(fn (): string => InstallmentContractResource::getUrl('index')),
                                 ])->columnSpanFull(),
                             ])
-                            ->columns(4),
+                            ->columns(4)
+                            ->columnSpan(1),
                     ])
-                    ->columns(3),
+                    ->columns(2),
             ]);
     }
 

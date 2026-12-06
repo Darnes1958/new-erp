@@ -20,6 +20,7 @@ class PurchaseStoreForm
             ->columns(1)
             ->components([
                 Select::make('bank_account_id')
+                    ->id('bank_account_id')
                     ->options(fn () => BankAccount::query()->where('is_active', true)->pluck('name', 'id'))
                     ->label('المصرف')
                     ->columnSpanFull()
@@ -28,6 +29,7 @@ class PurchaseStoreForm
                         return $page->work->amount_paid > 0 && $page->work->payment_method_id == 2;
                     }),
                 Select::make('cash_box_id')
+                    ->id('cash_box_id')
                     ->options(fn () => CashBox::query()->where('is_active', true)->pluck('name', 'id'))
                     ->label('الخزينة')
                     ->columnSpanFull()
@@ -37,6 +39,7 @@ class PurchaseStoreForm
                     }),
                 Actions::make([
                     Action::make('store')
+                        ->extraAttributes(['id' => 'store_invoice'])
                         ->label(fn () => $page->isEditMode() ? 'حفظ التعديلات' : 'تخزين')
                         ->icon(fn () => $page->isEditMode() ? 'heroicon-m-check' : 'heroicon-m-plus')
                         ->button()

@@ -3,6 +3,7 @@
 namespace App\Filament\Ins\Pages;
 
 use App\Filament\Ins\Support\InstallmentListPrintActions;
+use App\Models\InstallmentBank;
 use App\Models\InstallmentContract;
 use App\Models\PayrollBank;
 use App\Services\Excel\InstallmentExcelService;
@@ -17,11 +18,14 @@ use Filament\Actions\Contracts\HasActions;
 use Filament\Actions\BulkAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Summarizers\Summarizer;
@@ -61,6 +65,10 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
 
     public ?int $payrollBankId = null;
 
+    public ?int $installmentBankId = null;
+
+    public ?float $maxBalance = null;
+
     public ?string $dateFrom = null;
 
     public ?string $dateTo = null;
@@ -93,6 +101,8 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
 
         $this->reportForm->fill([
             'payrollBankId' => $this->payrollBankId,
+            'installmentBankId' => $this->installmentBankId,
+            'maxBalance' => $this->maxBalance,
             'dateFrom' => $this->dateFrom,
             'dateTo' => $this->dateTo,
         ]);
@@ -133,8 +143,61 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
                         ->options(fn (): array => PayrollBank::query()->orderBy('name')->pluck('name', 'id')->all())
                         ->searchable()
                         ->live()
-                        ->afterStateUpdated(function ($state): void {
+                        ->afterStateUpdated(function ($state, Set $set): void {
                             $this->payrollBankId = $state ? (int) $state : null;
+                            $this->installmentBankId = null;
+                            $set('installmentBankId', null);
+                            $this->resetTable();
+                        }),
+                    Select::make('installmentBankId')
+                        ->columnSpan(2)
+                        ->inlineLabel()
+                        ->label('فرع المصرف')
+                        ->placeholder('الكل')
+                        ->options(function (Get $get): array {
+                            $payrollId = $get('payrollBankId');
+
+                            return InstallmentBank::query()
+                                ->when(
+                                    filled($payrollId),
+                                    fn ($query) => $query->where('payroll_bank_id', (int) $payrollId),
+                                )
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all();
+                        })
+                        ->searchable()
+                        ->live()
+                        ->afterStateUpdated(function ($state): void {
+                            $this->installmentBankId = $state ? (int) $state : null;
+                            $this->resetTable();
+                        }),
+                    TextInput::make('maxBalance')
+                        ->inlineLabel()
+                        ->label('المتبقي حتى')
+                        ->numeric()
+                        ->minValue(0)
+                        ->maxValue(50)
+                        ->placeholder('0')
+                        ->suffix('د.ل')
+                        ->helperText('لا يزيد عن 50 دينار')
+                        ->visible(fn (): bool => $this->activeTab === 'register')
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(function ($state, Set $set): void {
+                            if ($state === null || $state === '') {
+                                $this->maxBalance = null;
+                                $this->resetTable();
+
+                                return;
+                            }
+
+                            $value = min(50, max(0, (float) $state));
+
+                            if ((float) $state !== $value) {
+                                $set('maxBalance', $value);
+                            }
+
+                            $this->maxBalance = $value;
                             $this->resetTable();
                         }),
                     DatePicker::make('dateFrom')
@@ -155,7 +218,7 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
                             $this->dateTo = $state;
                             $this->resetTable();
                         }),
-                ])->columns(5),
+                ])->columns(6),
             ]);
     }
 
@@ -173,6 +236,8 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
         return $table
             ->query(fn (): Builder => app(InstallmentStopService::class)->eligibleContractsQuery(
                 $this->payrollBankId,
+                $this->installmentBankId,
+                $this->maxBalance,
             ))
             ->description('حدّد العقود المراد إيقافها عبر مربعات الاختيار على يمين الجدول، ثم اختر «إيقاف» من شريط الأدوات.')
             ->emptyStateHeading('لا توجد عقود منتهية لإيقافها')
@@ -212,6 +277,7 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
                         $count = app(InstallmentStopService::class)->stopMany(
                             $records,
                             Carbon::parse($data['stop_date'] ?? now()->toDateString()),
+                            $this->maxBalance ?? 0,
                         );
 
                         Notification::make()
@@ -228,13 +294,17 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
     protected function configureReportTable(Table $table): Table
     {
         return $table
-            ->query(fn (): Builder => app(InstallmentStopReportService::class)->stoppedContractsQuery(
-                2,
-                null,
-                $this->payrollBankId,
-                $this->dateFrom,
-                $this->dateTo,
-            ))
+            ->query(function (): Builder {
+                [$filterBy, $installmentBankId, $payrollBankId] = $this->reportBankFilter();
+
+                return app(InstallmentStopReportService::class)->stoppedContractsQuery(
+                    $filterBy,
+                    $installmentBankId,
+                    $payrollBankId,
+                    $this->dateFrom,
+                    $this->dateTo,
+                );
+            })
             ->columns([
                 TextColumn::make('id')
                     ->label('رقم العقد'),
@@ -243,17 +313,7 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
                     ->summarize(
                         Summarizer::make()
                             ->label('العدد')
-                            ->using(function (): int {
-                                $summary = app(InstallmentStopReportService::class)->bankSummary(
-                                    2,
-                                    null,
-                                    $this->payrollBankId,
-                                    $this->dateFrom,
-                                    $this->dateTo,
-                                );
-
-                                return $summary['count'];
-                            }),
+                            ->using(fn (): int => $this->currentBankSummary()['count']),
                     ),
                 TextColumn::make('customer.name')
                     ->label('الاسم'),
@@ -262,17 +322,7 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
                     ->numeric(3)
                     ->summarize(
                         Summarizer::make()
-                            ->using(function (): string {
-                                $summary = app(InstallmentStopReportService::class)->bankSummary(
-                                    2,
-                                    null,
-                                    $this->payrollBankId,
-                                    $this->dateFrom,
-                                    $this->dateTo,
-                                );
-
-                                return number_format($summary['contract_total'], 3, '.', ',');
-                            }),
+                            ->using(fn (): string => number_format($this->currentBankSummary()['contract_total'], 3, '.', ',')),
                     ),
                 TextColumn::make('installment_amount')
                     ->label('القسط')
@@ -321,13 +371,42 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
         $this->flushCachedTableRecords();
     }
 
+    /**
+     * @return array{count: int, contract_total: float}
+     */
+    protected function currentBankSummary(): array
+    {
+        [$filterBy, $installmentBankId, $payrollBankId] = $this->reportBankFilter();
+
+        return app(InstallmentStopReportService::class)->bankSummary(
+            $filterBy,
+            $installmentBankId,
+            $payrollBankId,
+            $this->dateFrom,
+            $this->dateTo,
+        );
+    }
+
+    /**
+     * @return array{0: int, 1: ?int, 2: ?int}
+     */
+    protected function reportBankFilter(): array
+    {
+        if ($this->installmentBankId) {
+            return [1, $this->installmentBankId, null];
+        }
+
+        return [2, null, $this->payrollBankId];
+    }
+
     protected function downloadCollectiveStopPdf(): mixed
     {
         $service = app(InstallmentStopReportService::class);
+        [$filterBy, $installmentBankId, $payrollBankId] = $this->reportBankFilter();
         $payrollBank = $service->resolvePayrollBank(
-            2,
-            null,
-            $this->payrollBankId,
+            $filterBy,
+            $installmentBankId,
+            $payrollBankId,
         );
 
         if (! $payrollBank) {
@@ -340,9 +419,9 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
         }
 
         $rows = $service->stoppedContractsQuery(
-            2,
-            null,
-            $this->payrollBankId,
+            $filterBy,
+            $installmentBankId,
+            $payrollBankId,
             $this->dateFrom,
             $this->dateTo,
         )->get();
@@ -364,10 +443,11 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
     protected function downloadExcelExport(): mixed
     {
         $service = app(InstallmentStopReportService::class);
+        [$filterBy, $installmentBankId, $payrollBankId] = $this->reportBankFilter();
         $payrollBank = $service->resolvePayrollBank(
-            2,
-            null,
-            $this->payrollBankId,
+            $filterBy,
+            $installmentBankId,
+            $payrollBankId,
         );
 
         if (! $payrollBank) {
@@ -380,9 +460,9 @@ class RecordInstallmentStop extends Page implements HasActions, HasForms, HasTab
         }
 
         $rows = $service->stoppedContractsQuery(
-            2,
-            null,
-            $this->payrollBankId,
+            $filterBy,
+            $installmentBankId,
+            $payrollBankId,
             $this->dateFrom,
             $this->dateTo,
         )->get();

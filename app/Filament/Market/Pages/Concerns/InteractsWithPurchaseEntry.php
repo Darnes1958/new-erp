@@ -202,11 +202,11 @@ trait InteractsWithPurchaseEntry
             paymentMethodId: 3,
             field: 'price_takseet',
             label: 'تقسيط',
-            nextFocus: 'price_nakdy',
+            nextFocus: null,
         );
     }
 
-    protected function saveSellPrice(int $paymentMethodId, string $field, string $label, string $nextFocus): void
+    protected function saveSellPrice(int $paymentMethodId, string $field, string $label, ?string $nextFocus): void
     {
         $itemId = (int) ($this->lineData['item_id'] ?? 0);
 
@@ -237,7 +237,13 @@ trait InteractsWithPurchaseEntry
             ->success()
             ->send();
 
-        $this->dispatch('focus-field', field: $nextFocus);
+        if ($nextFocus) {
+            $this->dispatch('focus-field', field: $nextFocus);
+
+            return;
+        }
+
+        $this->dispatch('focus-next', field: $field);
     }
 
     public function refreshLineBuyPrice(): void

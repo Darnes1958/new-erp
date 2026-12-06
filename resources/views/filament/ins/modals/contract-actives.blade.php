@@ -43,7 +43,7 @@
 
         .ins-contract-actives-modal__details-grid {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 0.75rem 1rem;
         }
 
@@ -78,6 +78,62 @@
             line-height: 1.6;
         }
 
+        .ins-contract-actives-modal__statements {
+            display: flex;
+            flex-direction: row-reverse;
+            gap: 1rem;
+            align-items: flex-start;
+            margin-top: 1.25rem;
+        }
+
+        .ins-contract-actives-modal__statement {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+
+        .ins-contract-actives-modal__statement-title {
+            margin-bottom: 0.45rem;
+            color: rgb(4 120 87);
+            font-size: 0.92rem;
+            font-weight: 700;
+        }
+
+        .ins-contract-actives-modal__statement-empty {
+            color: rgb(107 114 128);
+            font-size: 0.82rem;
+        }
+
+        .ins-contract-actives-modal__statement-wrap {
+            overflow: auto;
+            max-height: 16rem;
+            border: 1px solid rgb(209 213 219);
+            border-radius: 0.5rem;
+        }
+
+        .ins-contract-actives-modal__statement-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.82rem;
+        }
+
+        .ins-contract-actives-modal__statement-table--items {
+            font-size: 0.75rem;
+        }
+
+        .ins-contract-actives-modal__statement-table th,
+        .ins-contract-actives-modal__statement-table td {
+            padding: 0.28rem 0.4rem;
+            border-bottom: 1px solid rgb(229 231 235);
+            text-align: center;
+        }
+
+        .ins-contract-actives-modal__statement-table th {
+            position: sticky;
+            top: 0;
+            background: #9dc1d3;
+            font-weight: 700;
+        }
+
         .dark .ins-contract-actives-modal__intro {
             color: rgb(156 163 175);
         }
@@ -107,6 +163,24 @@
         .dark .ins-contract-actives-modal__details-note {
             border-top-color: rgb(75 85 99);
             color: rgb(209 213 219);
+        }
+
+        .dark .ins-contract-actives-modal__statement-title {
+            color: rgb(110 231 183);
+        }
+
+        .dark .ins-contract-actives-modal__statement-empty {
+            color: rgb(156 163 175);
+        }
+
+        .dark .ins-contract-actives-modal__statement-wrap {
+            border-color: rgb(75 85 99);
+        }
+
+        .dark .ins-contract-actives-modal__statement-table th,
+        .dark .ins-contract-actives-modal__statement-table td {
+            border-bottom-color: rgb(55 65 81);
+            color: rgb(243 244 246);
         }
     </style>
 
@@ -176,6 +250,12 @@
                         <span class="ins-contract-actives-modal__detail-label">قيمة العقد</span>
                         <span class="ins-contract-actives-modal__detail-value ins-contract-actives-modal__detail-value--amount">{{ number_format((float) $selectedContract->contract_total, 3, '.', ',') }}</span>
                     </div>
+                    @if ($selectedContract->mergedFromPreviousLabel())
+                        <div class="ins-contract-actives-modal__detail">
+                            <span class="ins-contract-actives-modal__detail-label">مدمج من عقد سابق</span>
+                            <span class="ins-contract-actives-modal__detail-value ins-contract-actives-modal__detail-value--amount">{{ $selectedContract->mergedFromPreviousLabel() }}</span>
+                        </div>
+                    @endif
                     <div class="ins-contract-actives-modal__detail">
                         <span class="ins-contract-actives-modal__detail-label">عدد الأقساط</span>
                         <span class="ins-contract-actives-modal__detail-value">{{ $selectedContract->installment_count ?? '—' }}</span>
@@ -184,6 +264,12 @@
                         <span class="ins-contract-actives-modal__detail-label">القسط</span>
                         <span class="ins-contract-actives-modal__detail-value ins-contract-actives-modal__detail-value--amount">{{ number_format((float) $selectedContract->installment_amount, 3, '.', ',') }}</span>
                     </div>
+                    @if ((int) $selectedContract->cheques_in > 0)
+                        <div class="ins-contract-actives-modal__detail">
+                            <span class="ins-contract-actives-modal__detail-label">عدد الصكوك المستلمة</span>
+                            <span class="ins-contract-actives-modal__detail-value">{{ (int) $selectedContract->cheques_in }}</span>
+                        </div>
+                    @endif
                     <div class="ins-contract-actives-modal__detail">
                         <span class="ins-contract-actives-modal__detail-label">المدفوع</span>
                         <span class="ins-contract-actives-modal__detail-value ins-contract-actives-modal__detail-value--amount">{{ number_format((float) $selectedContract->total_paid, 3, '.', ',') }}</span>
@@ -205,6 +291,66 @@
                         <strong>ملاحظات:</strong> {{ \App\Support\Utf8Text::clean($selectedContract->notes) }}
                     </div>
                 @endif
+
+                <div class="ins-contract-actives-modal__statements">
+                    <div class="ins-contract-actives-modal__statement">
+                        <div class="ins-contract-actives-modal__statement-title">كشف الأقساط</div>
+                        @if ($selectedContract->deductions->isEmpty())
+                            <div class="ins-contract-actives-modal__statement-empty">لا توجد أقساط لهذا العقد.</div>
+                        @else
+                            <div class="ins-contract-actives-modal__statement-wrap">
+                                <table class="ins-contract-actives-modal__statement-table">
+                                    <thead>
+                                    <tr>
+                                        <th>ت</th>
+                                        <th>تاريخ الخصم</th>
+                                        <th>الخصم</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    @foreach ($selectedContract->deductions as $deduction)
+                                        <tr>
+                                            <td>{{ $deduction->sequence }}</td>
+                                            <td>{{ $deduction->deduction_date?->format('Y-m-d') ?? '—' }}</td>
+                                            <td>{{ \App\Support\ErpNumber::money($deduction->deducted_amount) }}</td>
+                                        </tr>
+                                    @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="ins-contract-actives-modal__statement">
+                        <div class="ins-contract-actives-modal__statement-title">
+                            أصناف الفاتورة @if ($selectedContract->sales_invoice_id) {{ $selectedContract->sales_invoice_id }} @endif
+                        </div>
+                        @if ($selectedContract->salesInvoice?->lines?->isEmpty() ?? true)
+                            <div class="ins-contract-actives-modal__statement-empty">لا توجد أصناف مرتبطة بهذا العقد.</div>
+                        @else
+                            <div class="ins-contract-actives-modal__statement-wrap">
+                                <table class="ins-contract-actives-modal__statement-table ins-contract-actives-modal__statement-table--items">
+                                    <thead>
+                                    <tr>
+                                        <th>الاسم</th>
+                                        <th>الكمية</th>
+                                        <th>السعر</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    @foreach ($selectedContract->salesInvoice->lines as $line)
+                                        <tr>
+                                            <td style="text-align: right;">{{ $line->item?->name }}</td>
+                                            <td>{{ \App\Support\ErpNumber::quantity($line->qty_primary) }}</td>
+                                            <td>{{ \App\Support\ErpNumber::money($line->unit_price_primary) }}</td>
+                                        </tr>
+                                    @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </div>
+                </div>
             </div>
         @endif
     @endif

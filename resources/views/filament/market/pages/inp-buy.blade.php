@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div style="display: flex; flex-direction: column; gap: 1rem;">
+    <div id="inp-buy-keyboard" style="display: flex; flex-direction: column; gap: 1rem;">
         {{ $this->headerForm }}
 
         <x-filament::section>
@@ -24,29 +24,33 @@
 
     @script
     <script>
-        $wire.on('focus-field', ({ field }) => {
-            setTimeout(() => {
-                const element = document.getElementById(field);
-
-                if (! element) {
-                    return;
-                }
-
-                const input = element.matches('input, textarea, select')
-                    ? element
-                    : element.querySelector('input:not([type="hidden"]), textarea, select');
-
-                if (! input) {
-                    return;
-                }
-
-                input.focus();
-
-                if (typeof input.select === 'function') {
-                    input.select();
-                }
-            }, 150);
-        });
+        @include('filament.partials.keyboard-entry', [
+            'keyboardEntry' => [
+                'rootId' => 'inp-buy-keyboard',
+                'fieldIds' => [
+                    'invoice_date',
+                    'supplier_id',
+                    'warehouse_id',
+                    'payment_method_id',
+                    'discount',
+                    'amount_paid',
+                    'notes',
+                    'barcode',
+                    'item_id',
+                    'expiry_date',
+                    'unit_cost_primary',
+                    'qty_primary',
+                    'price_nakdy',
+                    'price_takseet',
+                    'bank_account_id',
+                    'cash_box_id',
+                    'store_invoice',
+                ],
+                'commitWhenFilled' => ['barcode', 'qty_primary', 'price_nakdy', 'price_takseet'],
+                'commitAlways' => ['expiry_date', 'unit_cost_primary'],
+                'stayOnOpenSelect' => ['item_id'],
+            ],
+        ])
     </script>
     @endscript
 </x-filament-panels::page>

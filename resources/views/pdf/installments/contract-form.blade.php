@@ -35,28 +35,21 @@
     </style>
 </head>
 <body>
-<div style="position: relative;">
-    <div style="text-align: right; display: inline-flex; position: absolute; right: 0; top: 0;">
-        <label style="padding-left: 4px;">رقم العقد</label>
-        <label style="padding-left: 4px;">{{ $contract->id }}</label>
-    </div>
-    <div style="text-align: left; display: inline-flex; position: absolute; top: 0; left: 0;">
-        <label style="padding-left: 4px;">تاريخ العقد</label>
-        <label style="padding-left: 4px;">{{ $contract->contract_start?->format('Y-m-d') }}</label>
-    </div>
+@include('pdf.partials.company-header', [
+    'company' => $company,
+    'nameSize' => '18pt',
+    'suffixSize' => '14pt',
+])
+
+<div style="margin-bottom: 8px;">
+    <label style="padding-left: 8px;">رقم العقد</label>
+    <label style="padding-left: 24px;">{{ $contract->id }}</label>
+    <label style="padding-left: 8px;">تاريخ العقد</label>
+    <label>{{ $contract->contract_start?->format('Y-m-d') }}</label>
 </div>
 
-<div style="text-align: center; font-size: 18pt; margin-top: 2rem;">
-    <label>{{ \App\Support\Utf8Text::clean($company?->display_name) }}</label>
-</div>
-@if ($company?->display_name_suffix)
-    <div style="text-align: center; font-size: 18pt;">
-        <label>{{ \App\Support\Utf8Text::clean($company->display_name_suffix) }}</label>
-    </div>
-@endif
-
-<div style="display: inline-flex;">
-    <label style="text-align: center; font-size: 18pt; padding-right: 300px;">عقد بيع لأجل</label>
+<div style="text-align: center; font-size: 18pt; margin: 8px 0 12px;">
+    <label>عقد بيع لأجل</label>
 </div>
 
 <div class="section-title">أولا بيانات تعبأ من قبل المحل</div>

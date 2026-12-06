@@ -24,26 +24,16 @@
 </head>
 <body>
 <div>
-    <div style="display: inline-flex; width: 100%;">
-        <div style="text-align: left; position: absolute; left: 0;">
-            <label style="padding-left: 4px;">فاتورة عرض رقم: {{ $invoice->id }}</label>
-            <div>
-                <label style="margin-right: 12px;">بتاريخ:</label>
-                <label style="font-size: 12px;">{{ $invoice->invoice_date?->format('Y-m-d') }}</label>
-            </div>
-        </div>
-
-        <div style="text-align: left; position: absolute; right: 0;">
-            @include('pdf.partials.company-header', [
-                'company' => $company,
-                'nameSize' => '24pt',
-                'suffixSize' => '18pt',
-                'addressSize' => '14pt',
-            ])
-        </div>
-    </div>
-
-    <br><br><br><br>
+    @include('pdf.partials.company-header', [
+        'company' => $company,
+        'nameSize' => '24pt',
+        'suffixSize' => '18pt',
+        'addressSize' => '14pt',
+        'asideLines' => [
+            'فاتورة عرض رقم: '.$invoice->id,
+            'بتاريخ: '.$invoice->invoice_date?->format('Y-m-d'),
+        ],
+    ])
 
     <div style="text-align: center; margin: 16px 0 24px 0;">
         <label style="font-family: Amiri; font-size: 22pt; font-weight: bold;">فاتورة عرض</label>

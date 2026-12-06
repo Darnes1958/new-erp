@@ -46,6 +46,8 @@ class InstallmentCancelledContractService
                 'total_paid',
                 'balance',
                 'sales_invoice_id',
+                'previous_contract_id',
+                'merged_amount',
                 'cheques_in',
                 'cheques_out',
                 'last_deduction_month',

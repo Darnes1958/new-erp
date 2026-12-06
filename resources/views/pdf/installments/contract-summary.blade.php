@@ -26,8 +26,8 @@
             <td style="border: none; width: 12%; font-size: 12pt;">اجمالي التقسيط</td>
             <td style="width: 15%; border: none;">{{ \App\Support\ErpNumber::money($contract->contract_total) }}</td>
             <td style="border: none; width: 6%;"></td>
-            <td style="border: none; width: 15%; font-size: 12pt;"></td>
-            <td style="width: 24%; text-align: center; border: none;"></td>
+            <td style="border: none; width: 15%; font-size: 12pt;">{{ $contract->mergedFromPreviousLabel() ? 'مدمج من عقد سابق' : '' }}</td>
+            <td style="width: 24%; text-align: center; border: none;">{{ $contract->mergedFromPreviousLabel() }}</td>
         </tr>
         <tr style="border: none; line-height: 18px;">
             <td style="border: none; width: 12%; font-size: 12pt;">المطلوب</td>
@@ -43,8 +43,42 @@
             <td style="border: none; width: 15%; font-size: 12pt;">عدد الأقساط</td>
             <td style="width: 24%; text-align: center; border: none;">{{ $contract->installment_count }}</td>
         </tr>
+        @if ((int) $contract->cheques_in > 0)
+            <tr style="border: none; line-height: 18px;">
+                <td style="border: none; width: 12%; font-size: 12pt;">الصكوك المستلمة</td>
+                <td style="width: 15%; border: none;">{{ (int) $contract->cheques_in }}</td>
+                <td style="border: none; width: 6%;"></td>
+                <td style="border: none; width: 15%; font-size: 12pt;"></td>
+                <td style="width: 24%; text-align: center; border: none;"></td>
+            </tr>
+        @endif
         </tbody>
     </table>
+
+    @if ($contract->salesInvoice?->lines?->isNotEmpty())
+        <br>
+        <div style="font-size: 12pt; font-weight: bold; margin-bottom: 4px;">
+            أصناف الفاتورة {{ $contract->sales_invoice_id }}
+        </div>
+        <table>
+            <thead>
+            <tr>
+                <th style="width: 50%;">الاسم</th>
+                <th style="width: 20%;">الكمية</th>
+                <th style="width: 30%;">السعر</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach ($contract->salesInvoice->lines as $line)
+                <tr>
+                    <td>{{ \App\Support\Utf8Text::clean($line->item?->name) }}</td>
+                    <td style="text-align: center;">{{ \App\Support\ErpNumber::quantity($line->qty_primary) }}</td>
+                    <td style="text-align: center;">{{ \App\Support\ErpNumber::money($line->unit_price_primary) }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    @endif
 
     <br>
 

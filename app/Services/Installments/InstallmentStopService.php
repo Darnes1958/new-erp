@@ -13,15 +13,22 @@ use Illuminate\Validation\ValidationException;
 
 class InstallmentStopService
 {
-    public function eligibleContractsQuery(?int $payrollBankId = null): Builder
-    {
+    public function eligibleContractsQuery(
+        ?int $payrollBankId = null,
+        ?int $installmentBankId = null,
+        ?float $maxBalance = null,
+    ): Builder {
+        $threshold = $maxBalance === null ? 0 : min(50, max(0, $maxBalance));
+
         $query = InstallmentContract::query()
             ->with(['customer', 'payrollBank', 'installmentBank'])
-            ->where('balance', '<=', 0)
+            ->where('balance', '<=', $threshold)
             ->whereNotIn('id', InstallmentStop::query()->select('installment_contract_id'));
 
-        if ($payrollBankId) {
-            return $query->where(function (Builder $bankQuery) use ($payrollBankId): void {
+        if ($installmentBankId) {
+            $query->where('installment_bank_id', $installmentBankId);
+        } elseif ($payrollBankId) {
+            $query->where(function (Builder $bankQuery) use ($payrollBankId): void {
                 $bankQuery
                     ->where('payroll_bank_id', $payrollBankId)
                     ->orWhereIn(
@@ -44,12 +51,13 @@ class InstallmentStopService
     /**
      * @param  Collection<int, InstallmentContract>  $contracts
      */
-    public function stopMany(Collection $contracts, Carbon|string $stopDate): int
+    public function stopMany(Collection $contracts, Carbon|string $stopDate, float $maxBalance = 0): int
     {
+        $threshold = min(50, max(0, $maxBalance));
         $count = 0;
 
         foreach ($contracts as $contract) {
-            if ((float) $contract->balance > 0) {
+            if ((float) $contract->balance > $threshold) {
                 continue;
             }
 

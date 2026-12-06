@@ -19,7 +19,7 @@ class InstallmentContractPdfService
         Collection $deductions,
         ?OurCompany $company = null,
     ): PdfBuilder {
-        $contract->loadMissing(['customer', 'installmentBank']);
+        $contract->loadMissing(['customer', 'installmentBank', 'salesInvoice.lines.item']);
 
         return Pdf::view('pdf.installments.contract-summary', [
             'company' => $company ?? OurCompany::forCurrentUser(),

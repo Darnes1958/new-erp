@@ -160,6 +160,8 @@ class InstallmentContractMergeService
                 'total_paid' => 0,
                 'balance' => $contractTotal,
                 'sales_invoice_id' => $invoice->id,
+                'previous_contract_id' => $previousContract->id,
+                'merged_amount' => $previousBalance,
                 'cheques_in' => (int) ($data['cheques_in'] ?? 0),
                 'cheques_out' => 0,
                 'next_installment_date' => InstallmentContractMetricsService::initialNextInstallmentDate($contractStart),

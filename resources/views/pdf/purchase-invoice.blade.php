@@ -48,33 +48,17 @@
 </head>
 <body>
 <div>
-    <table class="invoice-header">
-        <tr>
-            <td style="width: 38%; vertical-align: top; text-align: right;">
-                @include('pdf.partials.company-header', [
-                    'company' => $company,
-                    'showLogo' => false,
-                    'nameSize' => '22pt',
-                    'suffixSize' => '11pt',
-                    'addressSize' => '11pt',
-                    'phoneSize' => '11pt',
-                ])
-            </td>
-            <td style="width: 24%; vertical-align: top; text-align: center;">
-                @php($logoSrc = $company?->logoPdfSrc())
-                @if ($logoSrc)
-                    <img src="{{ $logoSrc }}" alt="" style="max-height: 80px; max-width: 160px;">
-                @endif
-            </td>
-            <td style="width: 38%; vertical-align: top; text-align: left;">
-                <label>فاتورة مشتريات رقم: {{ $invoice->id }}</label>
-                <div>
-                    <label>بتاريخ:</label>
-                    <label style="font-size: 12px;">{{ $invoice->invoice_date?->format('Y-m-d') }}</label>
-                </div>
-            </td>
-        </tr>
-    </table>
+    @include('pdf.partials.company-header', [
+        'company' => $company,
+        'nameSize' => '22pt',
+        'suffixSize' => '11pt',
+        'addressSize' => '11pt',
+        'phoneSize' => '11pt',
+        'asideLines' => [
+            'فاتورة مشتريات رقم: '.$invoice->id,
+            'بتاريخ: '.$invoice->invoice_date?->format('Y-m-d'),
+        ],
+    ])
 
     <div>
         <label style="margin-right: 12px;">اسم المورد:</label>

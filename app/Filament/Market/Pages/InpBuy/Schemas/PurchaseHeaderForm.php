@@ -141,6 +141,7 @@ class PurchaseHeaderForm
                             ->readOnly()
                             ->default('0'),
                         TextInput::make('notes')
+                            ->id('notes')
                             ->hiddenLabel()
                             ->prefix('ملاحظات')
                             ->columnSpanFull()

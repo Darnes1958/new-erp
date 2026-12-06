@@ -16,6 +16,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 
@@ -43,7 +44,11 @@ class PurchaseLineForm
                     ->columnSpanFull()
                     ->searchable()
                     ->preload()
-                    ->relationship('item', 'name')
+                    ->relationship(
+                        'item',
+                        'name',
+                        modifyQueryUsing: fn (Builder $query): Builder => $query->orderByDesc($query->qualifyColumn('id')),
+                    )
                     ->live()
                     ->required()
                     ->afterStateUpdated(fn ($state) => $page->checkItem($state))
@@ -85,6 +90,7 @@ class PurchaseLineForm
                     )
                     ->id('item_id'),
                 DatePicker::make('expiry_date')
+                    ->id('expiry_date')
                     ->label('تاريخ الصلاحية')
                     ->columnSpanFull()
                     ->extraAttributes(['wire:keydown.enter.prevent' => 'focusUnitCost'])

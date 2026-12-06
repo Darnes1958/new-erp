@@ -3,6 +3,7 @@
 namespace App\Services\Pdf;
 
 use App\Models\Item;
+use App\Models\OurCompany;
 use App\Models\PurchaseInvoice;
 use Illuminate\Support\Collection;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -18,6 +19,7 @@ class PurchaseInvoiceItemPricesPdfService
 
         return Pdf::view('pdf.purchase-invoice-item-prices', [
             'items' => $items,
+            'company' => OurCompany::forCurrentUser(),
         ])->name("purchase-invoice-{$invoice->id}-item-prices.pdf");
     }
 
