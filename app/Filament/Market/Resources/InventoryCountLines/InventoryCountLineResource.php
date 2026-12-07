@@ -7,13 +7,12 @@ use App\Filament\Market\Resources\InventoryCountLines\Pages\CreateInventoryCount
 use App\Filament\Market\Resources\InventoryCountLines\Pages\ListInventoryCountLines;
 use App\Filament\Market\Resources\InventoryCountLines\Schemas\InventoryCountLineForm;
 use App\Filament\Market\Resources\InventoryCountLines\Tables\InventoryCountLinesTable;
-use App\Models\InventoryCountSession;
 use App\Models\InventoryCountLine;
+use App\Models\InventoryCountSession;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Auth;
 
 class InventoryCountLineResource extends Resource
 {
@@ -35,16 +34,17 @@ class InventoryCountLineResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        if (! \App\Support\Authz::can('المخزون')) {
-            return false;
-        }
-
-        return InventoryCountSession::query()->where('is_active', true)->exists();
+        return \App\Support\Authz::can('المخزون');
     }
 
     public static function canAccess(): bool
     {
         return static::shouldRegisterNavigation();
+    }
+
+    public static function canCreate(): bool
+    {
+        return InventoryCountSession::activeSessionId() !== null;
     }
 
     public static function form(Schema $schema): Schema

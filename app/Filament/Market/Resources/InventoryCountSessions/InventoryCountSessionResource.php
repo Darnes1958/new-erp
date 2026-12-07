@@ -47,6 +47,11 @@ class InventoryCountSessionResource extends Resource
         return static::shouldRegisterNavigation();
     }
 
+    public static function canCreate(): bool
+    {
+        return InventoryCountSession::openSessionId() === null;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return InventoryCountSessionForm::configure($schema);

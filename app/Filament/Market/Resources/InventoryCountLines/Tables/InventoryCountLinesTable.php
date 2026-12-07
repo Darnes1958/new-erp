@@ -8,6 +8,7 @@ use App\Services\Inventory\InventoryCountService;
 use App\Services\Inventory\SalesInventoryService;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use RuntimeException;
@@ -50,6 +51,10 @@ class InventoryCountLinesTable
                     ->label('القيمة')
                     ->numeric(3)
                     ->visible(Authz::canViewBuyPrice()),
+                IconColumn::make('posted_at')
+                    ->label('مرحّل')
+                    ->boolean()
+                    ->getStateUsing(fn (InventoryCountLine $record): bool => $record->posted_at !== null),
                 TextColumn::make('created_at')
                     ->label('التاريخ')
                     ->dateTime('Y-m-d H:i'),

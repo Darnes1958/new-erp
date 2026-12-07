@@ -7,6 +7,7 @@ use App\Models\InventoryCountSession;
 use App\Models\Item;
 use App\Models\PurchaseInvoice;
 use App\Models\PurchaseInvoiceLine;
+use App\Models\StockLayerConsumption;
 use App\Models\StockMovement;
 use App\Models\WarehouseStock;
 use Illuminate\Support\Facades\Auth;
@@ -34,6 +35,16 @@ class InventoryCountService
             throw new RuntimeException('لا توجد جلسة جرد نشطة');
         }
 
+        $alreadyOpen = InventoryCountLine::query()
+            ->where('item_id', $itemId)
+            ->where('warehouse_id', $warehouseId)
+            ->whereNull('posted_at')
+            ->exists();
+
+        if ($alreadyOpen) {
+            throw new RuntimeException('هذا الصنف قيد الجرد ولم يُرحَّل بعد');
+        }
+
         $bookBalance = $this->salesInventory->warehouseStockQty($itemId, $warehouseId);
         $difference = round($actualBalance - $bookBalance, 3);
         $unitCost = (float) Item::query()->whereKey($itemId)->value('default_buy_price');
@@ -47,66 +58,148 @@ class InventoryCountService
         return $data;
     }
 
+    public function postSession(InventoryCountSession $session): void
+    {
+        if ($session->posted_at !== null) {
+            throw new RuntimeException('جلسة الجرد مرحّلة');
+        }
+
+        $connection = $session->getConnectionName() ?? config('database.default');
+
+        DB::connection($connection)->transaction(function () use ($session): void {
+            $lines = $session->lines()
+                ->whereNull('posted_at')
+                ->lockForUpdate()
+                ->get();
+
+            if ($lines->isEmpty()) {
+                throw new RuntimeException('لا توجد أسطر جرد لترحيلها');
+            }
+
+            foreach ($lines as $line) {
+                $stock = WarehouseStock::query()
+                    ->where('warehouse_id', $line->warehouse_id)
+                    ->where('item_id', $line->item_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                $current = (float) ($stock->quantity_primary ?? 0);
+
+                if (abs($current - (float) $line->book_balance) > 0.0001) {
+                    $name = Item::query()->whereKey($line->item_id)->value('name');
+
+                    throw new RuntimeException('رصيد الصنف '.($name ?: $line->item_id).' تغيّر بعد العد');
+                }
+
+                $this->applyLine($line);
+            }
+
+            $session->forceFill([
+                'is_active' => false,
+                'ended_at' => now(),
+                'posted_at' => now(),
+            ])->save();
+        });
+    }
+
     public function applyLine(InventoryCountLine $line): void
     {
-        DB::transaction(function () use ($line): void {
-            $difference = (float) $line->quantity_difference;
+        if ($line->posted_at !== null) {
+            return;
+        }
 
-            if (abs($difference) <= 0.0001) {
-                $this->setWarehouseStock(
-                    $line->item_id,
-                    $line->warehouse_id,
-                    (float) $line->actual_balance,
-                );
+        $difference = (float) $line->quantity_difference;
+        $fifo = app(FifoLayerService::class);
 
-                $this->recordMovement($line, 0.0);
+        if ($difference > 0.0001) {
+            $unitCost = (float) Item::query()->whereKey($line->item_id)->value('default_buy_price');
 
-                return;
+            if ($unitCost <= 0) {
+                $unitCost = $this->salesInventory->resolveUnitCostForItem((int) $line->item_id);
             }
 
-            $unitCost = abs($difference) > 0.0001
-                ? round((float) $line->value_amount / $difference, 3)
-                : (float) Item::query()->whereKey($line->item_id)->value('default_buy_price');
-
-            $this->setWarehouseStock(
-                $line->item_id,
-                $line->warehouse_id,
-                (float) $line->actual_balance,
+            $layer = $fifo->createAdjustmentLayer(
+                (int) $line->item_id,
+                (int) $line->warehouse_id,
+                $difference,
+                $unitCost,
+                'تسوية جرد — سطر رقم '.(string) $line->id,
             );
 
-            $fifoLine = $this->adjustFifo($line, $difference, $unitCost);
+            $line->forceFill([
+                'fifo_purchase_invoice_line_id' => $layer->id,
+                'fifo_layer_created' => true,
+                'value_amount' => round($difference * $unitCost, 3),
+            ])->saveQuietly();
+        } elseif ($difference < -0.0001) {
+            $slices = $fifo->consumeInWarehouse(
+                (int) $line->item_id,
+                (int) $line->warehouse_id,
+                abs($difference),
+            );
 
-            if ($fifoLine) {
-                $line->forceFill([
-                    'fifo_purchase_invoice_line_id' => $fifoLine->id,
-                ])->saveQuietly();
-            }
+            $fifo->recordConsumptions($line, (int) $line->item_id, (int) $line->warehouse_id, $slices);
 
-            $this->recordMovement($line, $difference);
-        });
+            $line->forceFill([
+                'value_amount' => round(-$fifo->costOfSlices($slices), 3),
+            ])->saveQuietly();
+        }
+
+        $this->setWarehouseStock(
+            (int) $line->item_id,
+            (int) $line->warehouse_id,
+            (float) $line->actual_balance,
+        );
+
+        $this->recordMovement($line, $difference);
+
+        $line->forceFill([
+            'posted_at' => now(),
+        ])->saveQuietly();
     }
 
     public function reverseLine(InventoryCountLine $line): void
     {
+        if ($line->posted_at === null) {
+            return;
+        }
+
         if (! $this->canDeleteLine($line)) {
             throw new RuntimeException('لا يمكن حذف الجرد لأن الرصيد الحالي تغيّر');
         }
 
-        DB::transaction(function () use ($line): void {
+        $connection = $line->getConnectionName() ?? config('database.default');
+
+        DB::connection($connection)->transaction(function () use ($line): void {
             $difference = (float) $line->quantity_difference;
+            $consumptions = StockLayerConsumption::query()
+                ->where('reference_type', InventoryCountLine::class)
+                ->where('reference_id', $line->id)
+                ->get();
 
-            $this->setWarehouseStock(
-                $line->item_id,
-                $line->warehouse_id,
-                (float) $line->book_balance,
-            );
+            if ($consumptions->isNotEmpty()) {
+                app(FifoLayerService::class)->restoreSlices($consumptions->map(fn (StockLayerConsumption $row): array => [
+                    'purchase_invoice_line_id' => (int) $row->purchase_invoice_line_id,
+                    'qty_primary' => (float) $row->qty_primary,
+                ])->all());
 
-            if ($difference > 0.0001) {
-                $this->reverseSurplusFifo($line);
+                StockLayerConsumption::query()
+                    ->whereIn('id', $consumptions->modelKeys())
+                    ->delete();
             } elseif ($difference < -0.0001) {
                 $unitCost = round((float) $line->value_amount / $difference, 3);
                 $this->restoreDeficitFifo($line, abs($difference), $unitCost);
             }
+
+            if ($difference > 0.0001) {
+                $this->reverseSurplusFifo($line);
+            }
+
+            $this->setWarehouseStock(
+                (int) $line->item_id,
+                (int) $line->warehouse_id,
+                (float) $line->book_balance,
+            );
 
             StockMovement::query()
                 ->where('movement_type', 'inventory_count')
@@ -118,6 +211,10 @@ class InventoryCountService
 
     public function canDeleteLine(InventoryCountLine $line): bool
     {
+        if ($line->posted_at === null) {
+            return true;
+        }
+
         $current = $this->salesInventory->warehouseStockQty(
             (int) $line->item_id,
             (int) $line->warehouse_id,
@@ -135,46 +232,6 @@ class InventoryCountService
 
         $stock->quantity_primary = max(0, $quantityPrimary);
         $stock->save();
-    }
-
-    protected function adjustFifo(InventoryCountLine $countLine, float $difference, float $unitCost): ?PurchaseInvoiceLine
-    {
-        if ($difference > 0.0001) {
-            $layer = PurchaseInvoiceLine::query()
-                ->where('item_id', $countLine->item_id)
-                ->whereHas('purchaseInvoice', fn ($query) => $query->where('warehouse_id', $countLine->warehouse_id))
-                ->orderByDesc('id')
-                ->lockForUpdate()
-                ->first();
-
-            if ($layer) {
-                $layer->increment('remaining_qty_primary', $difference);
-
-                $countLine->forceFill([
-                    'fifo_layer_created' => false,
-                ])->saveQuietly();
-
-                return $layer->fresh();
-            }
-
-            $createdLayer = $this->createSurplusPurchaseLayer($countLine, $difference, $unitCost);
-
-            $countLine->forceFill([
-                'fifo_layer_created' => true,
-            ])->saveQuietly();
-
-            return $createdLayer;
-        }
-
-        if ($difference < -0.0001) {
-            $this->consumeFifoLayers(
-                (int) $countLine->item_id,
-                (int) $countLine->warehouse_id,
-                abs($difference),
-            );
-        }
-
-        return null;
     }
 
     protected function reverseSurplusFifo(InventoryCountLine $countLine): void
@@ -251,6 +308,7 @@ class InventoryCountService
             'amount_paid' => 0,
             'balance' => 0,
             'notes' => 'تسوية جرد — سطر رقم '.(string) $countLine->id,
+            'is_adjustment' => true,
             'created_by' => Auth::id(),
         ]);
 
@@ -270,35 +328,6 @@ class InventoryCountService
         $invoice->recalculateTotals();
 
         return $line;
-    }
-
-    protected function consumeFifoLayers(int $itemId, int $warehouseId, float $quantity): void
-    {
-        $remaining = $quantity;
-
-        $layers = PurchaseInvoiceLine::query()
-            ->where('item_id', $itemId)
-            ->where('remaining_qty_primary', '>', 0)
-            ->whereHas('purchaseInvoice', fn ($query) => $query->where('warehouse_id', $warehouseId))
-            ->orderBy('created_at')
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
-
-        foreach ($layers as $layer) {
-            if ($remaining <= 0.0001) {
-                break;
-            }
-
-            $available = (float) $layer->remaining_qty_primary;
-            $take = min($available, $remaining);
-
-            $layer->update([
-                'remaining_qty_primary' => $available - $take,
-            ]);
-
-            $remaining -= $take;
-        }
     }
 
     protected function recordMovement(InventoryCountLine $line, float $difference): void

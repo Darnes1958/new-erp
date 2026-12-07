@@ -80,6 +80,7 @@ class SalesInventoryService
         int $salesInvoiceLineId,
         ?DateTimeInterface $movementDate = null,
     ): float {
+        app(InventoryCountLock::class)->assertMovable($itemId, $warehouseId);
         $this->assertWarehouseStock($itemId, $warehouseId, $qtyPrimary);
         $this->ensureFifoLayersForSale($itemId, $warehouseId, $qtyPrimary);
 
@@ -202,6 +203,8 @@ class SalesInventoryService
         if ($qtyPrimary <= 0.0001) {
             return;
         }
+
+        app(InventoryCountLock::class)->assertMovable((int) $line->item_id, $warehouseId);
 
         $this->reverseFifoAllocationsForLine($line, $warehouseId, $qtyPrimary);
 
@@ -406,7 +409,7 @@ class SalesInventoryService
         return $line;
     }
 
-    protected function resolveUnitCostForItem(int $itemId): float
+    public function resolveUnitCostForItem(int $itemId): float
     {
         $lastCost = PurchaseInvoiceLine::query()
             ->where('item_id', $itemId)

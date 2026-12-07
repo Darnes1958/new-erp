@@ -53,6 +53,8 @@ class SalesReturnService
         $newLineTotal = round(max(0, (float) $line->line_total - $returnTotal), 3);
         $newProfit = $oldQty > 0 ? round($oldProfit * ($newQty / $oldQty), 3) : 0;
 
+        app(InventoryCountLock::class)->assertMovable((int) $line->item_id, (int) $invoice->warehouse_id);
+
         $this->reverseFifoAllocations($line, $returnQtyPrimary, (int) $invoice->warehouse_id);
 
         $salesReturn = SalesReturn::query()->create([

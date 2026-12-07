@@ -16,6 +16,7 @@ class InventoryCountLine extends CompanyModel
         'value_amount',
         'fifo_purchase_invoice_line_id',
         'fifo_layer_created',
+        'posted_at',
         'created_by',
     ];
 
@@ -23,6 +24,7 @@ class InventoryCountLine extends CompanyModel
     {
         return [
             'fifo_layer_created' => 'boolean',
+            'posted_at' => 'datetime',
         ];
     }
 

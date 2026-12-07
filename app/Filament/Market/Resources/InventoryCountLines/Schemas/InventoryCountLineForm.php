@@ -9,12 +9,14 @@ use App\Services\Inventory\SalesInventoryService;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 
 class InventoryCountLineForm
 {
@@ -22,18 +24,22 @@ class InventoryCountLineForm
     {
         return $schema->components([
             Section::make()
+                ->columns(1)
                 ->schema([
                     Hidden::make('inventory_count_session_id')
                         ->default(fn (): ?int => InventoryCountSession::activeSessionId()),
                     Select::make('warehouse_id')
                         ->label('المكان')
+                        ->id('warehouse_id')
                         ->relationship('warehouse', 'name')
                         ->preload()
                         ->searchable()
                         ->required()
+                        ->autofocus()
                         ->live(),
                     Select::make('item_id')
                         ->label('الصنف')
+                        ->id('item_id')
                         ->options(fn (Get $get): Collection => Item::query()
                             ->join('warehouse_stocks', 'items.id', '=', 'warehouse_stocks.item_id')
                             ->where('warehouse_stocks.warehouse_id', $get('warehouse_id'))
@@ -46,26 +52,13 @@ class InventoryCountLineForm
                         ->searchable()
                         ->preload()
                         ->required()
-                        ->live()
-                        ->disabled(fn (Get $get): bool => blank($get('warehouse_id'))),
+                        ->live(),
                     TextInput::make('actual_balance')
                         ->label('الرصيد الفعلي')
+                        ->id('actual_balance')
                         ->numeric()
                         ->minValue(0)
                         ->required()
-                        ->disabled(fn (Get $get): bool => blank($get('item_id')))
-                        ->helperText(function (Get $get): ?string {
-                            if (blank($get('warehouse_id')) || blank($get('item_id'))) {
-                                return null;
-                            }
-
-                            $bookBalance = app(SalesInventoryService::class)->warehouseStockQty(
-                                (int) $get('item_id'),
-                                (int) $get('warehouse_id'),
-                            );
-
-                            return 'الرصيد الدفتري: '.number_format($bookBalance, 3, '.', ',');
-                        })
                         ->afterStateUpdated(function (Set $set, Get $get, ?string $state): void {
                             if (blank($get('item_id')) || blank($get('warehouse_id')) || $state === null) {
                                 return;
@@ -87,8 +80,27 @@ class InventoryCountLineForm
                     Hidden::make('value_amount'),
                     Hidden::make('created_by')
                         ->default(fn (): ?int => Auth::id()),
-                ])
-                ->columns(1),
+                    Html::make(function (Get $get): HtmlString {
+                        $balance = '';
+
+                        if (filled($get('warehouse_id')) && filled($get('item_id'))) {
+                            $bookBalance = app(SalesInventoryService::class)->warehouseStockQty(
+                                (int) $get('item_id'),
+                                (int) $get('warehouse_id'),
+                            );
+                            $balance = '<span style="margin-inline-start:auto; white-space:nowrap;">الرصيد الدفتري: '
+                                .e(number_format($bookBalance, 3, '.', ','))
+                                .'</span>';
+                        }
+
+                        return new HtmlString(
+                            '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:3rem; width:100%; font-size:.875rem; line-height:1.25rem; color:var(--color-gray-500);">'
+                            .'<span>'.e('يُحفظ العد الآن، ويُرحَّل الرصيد عند إقفال الجلسة.').'</span>'
+                            .$balance
+                            .'</div>'
+                        );
+                    }),
+                ]),
         ]);
     }
 }

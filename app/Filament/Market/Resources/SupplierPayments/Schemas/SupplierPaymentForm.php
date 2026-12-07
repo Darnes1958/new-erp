@@ -97,6 +97,7 @@ class SupplierPaymentForm
                                 $get('supplier_id'),
                                 fn (Builder $query, $supplierId): Builder => $query->where('supplier_id', $supplierId),
                             )
+                            ->where('is_adjustment', false)
                             ->orderByDesc('id'),
                     )
                     ->getOptionLabelFromRecordUsing(

@@ -40,12 +40,17 @@ class WarehouseTransferService
         return $this->onCompanyConnection(function () use ($warehouseFromId, $warehouseToId, $transferDate, $lines): WarehouseTransfer {
             $salesInventory = app(SalesInventoryService::class);
 
+            $countLock = app(InventoryCountLock::class);
+
             foreach ($lines as $line) {
                 $qtyPrimary = (float) ($line['qty_primary'] ?? 0);
 
                 if ($qtyPrimary <= 0) {
                     throw new RuntimeException('يجب ادخال كمية صحيحة');
                 }
+
+                $countLock->assertMovable((int) $line['item_id'], $warehouseFromId);
+                $countLock->assertMovable((int) $line['item_id'], $warehouseToId);
 
                 $salesInventory->assertWarehouseStock(
                     (int) $line['item_id'],
@@ -103,7 +108,12 @@ class WarehouseTransferService
         $this->onCompanyConnection(function () use ($transfer): void {
             $salesInventory = app(SalesInventoryService::class);
 
+            $countLock = app(InventoryCountLock::class);
+
             foreach ($transfer->lines as $line) {
+                $countLock->assertMovable((int) $line->item_id, (int) $transfer->warehouse_from_id);
+                $countLock->assertMovable((int) $line->item_id, (int) $transfer->warehouse_to_id);
+
                 $salesInventory->assertWarehouseStock(
                     (int) $line->item_id,
                     (int) $transfer->warehouse_to_id,

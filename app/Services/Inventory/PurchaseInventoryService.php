@@ -23,6 +23,8 @@ class PurchaseInventoryService
         ?DateTimeInterface $movementDate = null,
         ?string $notes = null,
     ): void {
+        app(InventoryCountLock::class)->assertMovable($itemId, $warehouseId);
+
         $this->syncBuyPrice($itemId, $paymentMethodId, $unitCost);
 
         $stock = WarehouseStock::query()->firstOrNew([
@@ -64,6 +66,8 @@ class PurchaseInventoryService
         if ($qtyPrimary == 0.0 && $qtySecondary == 0.0) {
             return;
         }
+
+        app(InventoryCountLock::class)->assertMovable($itemId, $warehouseId);
 
         $stock = WarehouseStock::query()->firstOrNew([
             'warehouse_id' => $warehouseId,

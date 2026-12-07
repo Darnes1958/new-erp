@@ -32,4 +32,23 @@ class WarehouseStockPdfService
             'repDate' => now()->toDateString(),
         ])->name('warehouse-stock.pdf');
     }
+
+    /**
+     * @param  Collection<int, \App\Models\WarehouseStockReportEntry>  $rows
+     */
+    public function itemsList(
+        Collection $rows,
+        ?string $warehouseName,
+        ?string $itemTypeName,
+        bool $includeZero,
+    ): PdfBuilder {
+        return Pdf::view('pdf.market.warehouse-stock-items', [
+            'rows' => $rows,
+            'company' => OurCompany::forCurrentUser(),
+            'warehouseName' => $warehouseName,
+            'itemTypeName' => $itemTypeName,
+            'includeZero' => $includeZero,
+            'repDate' => now()->toDateString(),
+        ])->name('warehouse-stock-items.pdf');
+    }
 }

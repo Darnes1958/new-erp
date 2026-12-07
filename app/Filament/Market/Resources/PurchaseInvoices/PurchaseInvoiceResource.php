@@ -15,6 +15,7 @@ use App\Filament\Market\Support\MarketNavigationGroup;
 use App\Filament\Support\AuthorizesErpResource;
 use App\Models\PurchaseInvoice;
 use Filament\Resources\Resource;
+use Illuminate\Database\Eloquent\Builder;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 
@@ -62,6 +63,11 @@ class PurchaseInvoiceResource extends Resource
             'ترجيع مشتريات',
             'تقارير مشتريات',
         ];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->where('is_adjustment', false);
     }
 
     public static function form(Schema $schema): Schema

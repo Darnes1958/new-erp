@@ -101,7 +101,7 @@ class PurchaseInvoicesReportPage extends Page implements HasActions, HasForms, H
     public function table(Table $table): Table
     {
         return $table
-            ->query(fn (): Builder => PurchaseInvoice::query()->with(['supplier', 'warehouse']))
+            ->query(fn (): Builder => PurchaseInvoice::query()->where('is_adjustment', false)->with(['supplier', 'warehouse']))
             ->defaultSort('id', 'desc')
             ->striped()
             ->columns([

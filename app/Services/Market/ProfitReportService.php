@@ -41,6 +41,7 @@ class ProfitReportService
     public function hasInventoryCountForYear(int $year, ?int $warehouseId = null): bool
     {
         return InventoryCountLine::query()
+            ->whereNotNull('posted_at')
             ->whereHas('session', fn ($query) => $query->where('year', $year))
             ->when(
                 filled($warehouseId),
@@ -52,6 +53,7 @@ class ProfitReportService
     public function inventorySurplusTotal(int $year, ?int $warehouseId = null): float
     {
         return (float) InventoryCountLine::query()
+            ->whereNotNull('posted_at')
             ->where('value_amount', '>=', 0)
             ->whereHas('session', fn ($query) => $query->where('year', $year))
             ->when(
@@ -64,6 +66,7 @@ class ProfitReportService
     public function inventoryDeficitTotal(int $year, ?int $warehouseId = null): float
     {
         return (float) InventoryCountLine::query()
+            ->whereNotNull('posted_at')
             ->where('value_amount', '<', 0)
             ->whereHas('session', fn ($query) => $query->where('year', $year))
             ->when(

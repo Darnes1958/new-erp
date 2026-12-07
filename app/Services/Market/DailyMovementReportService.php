@@ -20,6 +20,7 @@ class DailyMovementReportService
     public function purchasesDetailQuery(?string $dateFrom, ?string $dateTo, ?int $warehouseId): Builder
     {
         return PurchaseInvoice::query()
+            ->where('purchase_invoices.is_adjustment', false)
             ->select('purchase_invoices.*')
             ->selectRaw('(purchase_invoices.lines_subtotal - purchase_invoices.discount) as invoice_total')
             ->with(['supplier', 'warehouse'])
@@ -115,6 +116,7 @@ class DailyMovementReportService
     public function purchasesByWarehouseSummary(?string $dateFrom, ?string $dateTo, ?int $warehouseId): Builder
     {
         return PurchaseInvoice::query()
+            ->where('purchase_invoices.is_adjustment', false)
             ->join('warehouses', 'warehouses.id', '=', 'purchase_invoices.warehouse_id')
             ->when(filled($dateFrom), fn (Builder $query): Builder => $query->whereDate('purchase_invoices.invoice_date', '>=', $dateFrom))
             ->when(filled($dateTo), fn (Builder $query): Builder => $query->whereDate('purchase_invoices.invoice_date', '<=', $dateTo))
@@ -313,6 +315,7 @@ class DailyMovementReportService
     public function statsSummary(?string $dateFrom, ?string $dateTo, ?int $warehouseId): array
     {
         $purchases = (float) PurchaseInvoice::query()
+            ->where('is_adjustment', false)
             ->when(filled($dateFrom), fn (Builder $query): Builder => $query->whereDate('invoice_date', '>=', $dateFrom))
             ->when(filled($dateTo), fn (Builder $query): Builder => $query->whereDate('invoice_date', '<=', $dateTo))
             ->when(filled($warehouseId), fn (Builder $query): Builder => $query->where('warehouse_id', $warehouseId))

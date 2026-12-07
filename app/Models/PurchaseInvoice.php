@@ -18,6 +18,7 @@ class PurchaseInvoice extends CompanyModel
         'amount_paid',
         'balance',
         'notes',
+        'is_adjustment',
         'created_by',
     ];
 
@@ -25,6 +26,7 @@ class PurchaseInvoice extends CompanyModel
     {
         return [
             'invoice_date' => 'date',
+            'is_adjustment' => 'boolean',
         ];
     }
 

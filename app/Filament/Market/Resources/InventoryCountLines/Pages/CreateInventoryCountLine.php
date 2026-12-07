@@ -3,8 +3,11 @@
 namespace App\Filament\Market\Resources\InventoryCountLines\Pages;
 
 use App\Filament\Market\Resources\InventoryCountLines\InventoryCountLineResource;
+use App\Filament\Market\Resources\InventoryCountSessions\InventoryCountSessionResource;
+use App\Models\InventoryCountSession;
 use App\Services\Inventory\InventoryCountService;
 use App\Support\ProgrammingError;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use RuntimeException;
@@ -16,11 +19,46 @@ class CreateInventoryCountLine extends CreateRecord
 
     protected ?string $heading = '';
 
-    protected static bool $canCreateAnother = true;
+    protected static bool $canCreateAnother = false;
+
+    protected string $view = 'filament.market.pages.create-inventory-count-line';
+
+    public function mount(): void
+    {
+        if (InventoryCountSession::activeSessionId() === null) {
+            Notification::make()
+                ->title('جهّز جلسة الجرد أولاً')
+                ->warning()
+                ->send();
+
+            $this->redirect(InventoryCountSessionResource::getUrl('index'));
+
+            return;
+        }
+
+        parent::mount();
+    }
 
     protected function getRedirectUrl(): string
     {
         return static::getResource()::getUrl('create');
+    }
+
+    protected function getSubmitFormLivewireMethodName(): string
+    {
+        return 'createAnother';
+    }
+
+    protected function getCreateFormAction(): Action
+    {
+        return parent::getCreateFormAction()
+            ->label('تخزين')
+            ->extraAttributes(['id' => 'store_count_line']);
+    }
+
+    protected function afterCreate(): void
+    {
+        $this->dispatch('focus-field', field: 'item_id');
     }
 
     protected function preserveFormDataWhenCreatingAnother(array $data): array
@@ -47,10 +85,5 @@ class CreateInventoryCountLine extends CreateRecord
 
             $this->halt();
         }
-    }
-
-    protected function afterCreate(): void
-    {
-        app(InventoryCountService::class)->applyLine($this->getRecord());
     }
 }

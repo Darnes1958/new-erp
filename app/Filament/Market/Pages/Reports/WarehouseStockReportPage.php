@@ -12,6 +12,7 @@ use App\Services\Market\WarehouseStockReportService;
 use App\Services\Pdf\WarehouseStockPdfService;
 use App\Support\CompanySettings;
 use App\Support\PdfDownload;
+use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Components\Checkbox;
@@ -135,19 +136,27 @@ class WarehouseStockReportPage extends Page implements HasActions, HasForms, Has
                                 $this->resetTable();
                             }),
                         Actions::make([
-                            InstallmentListPrintActions::compactPrint('printWithCosts', fn () => $this->downloadPdf(showCosts: true))
-                                ->visible($this->canViewBuyPrices()),
-                            \Filament\Actions\Action::make('printWithoutCosts')
-                                ->label('طباعة بدون سعر')
+                            Action::make('printItems')
+                                ->label('طباعة كشف بالأصناف')
                                 ->icon('heroicon-o-printer')
-                                ->iconButton()
+                                ->button()
                                 ->color('gray')
-                                ->tooltip('طباعة بدون سعر الشراء')
+                                ->action(fn () => $this->downloadItemsPdf()),
+                            Action::make('printWithCosts')
+                                ->label('طباعة التقرير بالكامل')
+                                ->icon('heroicon-o-printer')
+                                ->button()
+                                ->color('info')
+                                ->visible($this->canViewBuyPrices())
+                                ->action(fn () => $this->downloadPdf(showCosts: true)),
+                            Action::make('printWithoutCosts')
+                                ->label('طباعة بدون سعر الشراء')
+                                ->icon('heroicon-o-printer')
+                                ->button()
+                                ->color('gray')
                                 ->action(fn () => $this->downloadPdf(showCosts: false)),
                             InstallmentListPrintActions::compactExcel('exportExcel', fn () => $this->downloadExcel()),
-                        ])
-                            ->columnSpan(2)
-                            ->extraAttributes(['class' => 'market-compact-exports']),
+                        ])->columnSpanFull(),
                     ])
                     ->columns(8),
             ]);
@@ -281,6 +290,32 @@ class WarehouseStockReportPage extends Page implements HasActions, HasForms, Has
             warehouseName: $warehouseName,
             showCosts: $this->canViewBuyPrices(),
             multiWarehouse: CompanySettings::multiWarehouse(),
+        );
+    }
+
+    protected function downloadItemsPdf(): mixed
+    {
+        $rows = $this->exportRows();
+
+        if ($rows === null) {
+            return null;
+        }
+
+        $rows = $rows->unique('item_id')->sortBy('item_id')->values();
+        $warehouseName = $this->warehouseId
+            ? Warehouse::query()->find($this->warehouseId)?->name
+            : null;
+        $itemTypeName = $this->itemTypeId
+            ? ItemType::query()->find($this->itemTypeId)?->name
+            : null;
+
+        return PdfDownload::streamed(
+            app(WarehouseStockPdfService::class)->itemsList(
+                rows: $rows,
+                warehouseName: $warehouseName,
+                itemTypeName: $itemTypeName,
+                includeZero: $this->includeZero,
+            ),
         );
     }
 

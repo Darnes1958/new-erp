@@ -48,6 +48,8 @@ class PurchaseReturnService
         $newRemaining = $available - $returnQtyPrimary;
         $newLineTotal = round(max(0, (float) $line->line_cost_total - $returnTotal), 3);
 
+        app(InventoryCountLock::class)->assertMovable((int) $line->item_id, (int) $invoice->warehouse_id);
+
         app(SalesInventoryService::class)->assertWarehouseStock(
             (int) $line->item_id,
             (int) $invoice->warehouse_id,

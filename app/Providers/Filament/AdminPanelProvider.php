@@ -10,6 +10,7 @@ use App\Filament\Market\Pages\Reports\ProfitReportPage;
 use App\Filament\Market\Pages\Reports\WarehouseProfitReportPage;
 use App\Filament\Market\Resources\InventoryCountLines\InventoryCountLineResource;
 use App\Filament\Market\Resources\InventoryCountSessions\InventoryCountSessionResource;
+use App\Filament\Market\Resources\StockDamages\StockDamageResource;
 use App\Filament\Market\Widgets\ProfitChartWidget;
 use App\Support\DashboardWidgets;
 use App\Support\FilamentSidebarStyle;
@@ -59,6 +60,7 @@ class AdminPanelProvider extends PanelProvider
             ->resources([
                 InventoryCountSessionResource::class,
                 InventoryCountLineResource::class,
+                StockDamageResource::class,
             ])
             ->discoverWidgets(
                 in: app_path('Filament/Admin/Widgets'),
