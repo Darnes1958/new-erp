@@ -41,6 +41,7 @@ class WarehouseStockPdfService
         ?string $warehouseName,
         ?string $itemTypeName,
         bool $includeZero,
+        bool $placeSelected = false,
     ): PdfBuilder {
         return Pdf::view('pdf.market.warehouse-stock-items', [
             'rows' => $rows,
@@ -48,6 +49,7 @@ class WarehouseStockPdfService
             'warehouseName' => $warehouseName,
             'itemTypeName' => $itemTypeName,
             'includeZero' => $includeZero,
+            'placeSelected' => $placeSelected,
             'repDate' => now()->toDateString(),
         ])->name('warehouse-stock-items.pdf');
     }

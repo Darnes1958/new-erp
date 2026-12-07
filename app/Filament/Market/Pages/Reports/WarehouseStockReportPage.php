@@ -315,6 +315,7 @@ class WarehouseStockReportPage extends Page implements HasActions, HasForms, Has
                 warehouseName: $warehouseName,
                 itemTypeName: $itemTypeName,
                 includeZero: $this->includeZero,
+                placeSelected: filled($this->warehouseId),
             ),
         );
     }

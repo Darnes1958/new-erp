@@ -71,18 +71,25 @@
         <thead>
             <tr style="background: lightgray;">
                 <th style="width: 8%;">ت</th>
-                <th style="width: 22%;">الباركود</th>
-                <th style="width: 16%;">الرقم الآلي</th>
+                <th style="width: 18%;">الباركود</th>
+                <th style="width: 14%;">الرقم الآلي</th>
                 <th>الاسم</th>
+                <th style="width: 14%;">الرصيد</th>
             </tr>
         </thead>
         <tbody>
             @foreach ($rows as $row)
+                @php
+                    $qty = ($placeSelected ?? false)
+                        ? $row->warehouse_qty_primary
+                        : $row->total_qty_primary;
+                @endphp
                 <tr>
                     <td style="text-align: center;">{{ $loop->iteration }}</td>
                     <td style="text-align: center;">{{ $row->item_barcode ?: '—' }}</td>
                     <td style="text-align: center;">{{ $row->item_id }}</td>
                     <td>{{ $row->item_name }}</td>
+                    <td style="text-align: center;">{{ rtrim(rtrim(number_format((float) $qty, 3, '.', ''), '0'), '.') }}</td>
                 </tr>
             @endforeach
         </tbody>
