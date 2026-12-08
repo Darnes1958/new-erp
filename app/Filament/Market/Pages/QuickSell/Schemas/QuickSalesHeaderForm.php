@@ -58,6 +58,19 @@ class QuickSalesHeaderForm
                         $page->work->save();
                     })
                     ->id('warehouse_id'),
+                TextInput::make('discount')
+                    ->id('discount')
+                    ->label('خصم')
+                    ->columnSpan(2)
+                    ->inlineLabel()
+                    ->numeric()
+                    ->default(0)
+                    ->minValue(0)
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(function ($state) use ($page): void {
+                        $page->headerData['discount'] = $state;
+                        $page->refreshPaymentTotals();
+                    }),
                 TextInput::make('grand_total')
                     ->label('الإجمالي')
                     ->columnSpan(2)

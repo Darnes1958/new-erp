@@ -2,8 +2,13 @@
 
 namespace App\Models;
 
+use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class Item extends CompanyModel
 {
@@ -53,9 +58,64 @@ class Item extends CompanyModel
         return $this->hasMany(ItemPrice::class);
     }
 
+    public function barcodes(): HasMany
+    {
+        return $this->hasMany(ItemBarcode::class);
+    }
+
     public function warehouseStocks(): HasMany
     {
         return $this->hasMany(WarehouseStock::class);
+    }
+
+    public function delete(): ?bool
+    {
+        try {
+            return DB::connection($this->getConnectionName())->transaction(function (): ?bool {
+                if ($this->warehouseStocks()->where(function (Builder $query): void {
+                    $query->where('quantity_primary', '>', 0)
+                        ->orWhere('quantity_primary', '<', 0)
+                        ->orWhere('quantity_secondary', '>', 0)
+                        ->orWhere('quantity_secondary', '<', 0);
+                })->exists()) {
+                    throw new RuntimeException('لا يمكن حذف الصنف لأن له رصيداً');
+                }
+
+                $this->barcodes()->delete();
+                $this->prices()->delete();
+                $this->warehouseStocks()->delete();
+
+                try {
+                    return parent::delete();
+                } catch (QueryException $exception) {
+                    if ($this->isReferenceConflict($exception)) {
+                        throw new RuntimeException('لا يمكن حذف الصنف لأنه مستخدم في فواتير أو حركات');
+                    }
+
+                    throw $exception;
+                }
+            });
+        } catch (RuntimeException $exception) {
+            if (! in_array($exception->getMessage(), [
+                'لا يمكن حذف الصنف لأن له رصيداً',
+                'لا يمكن حذف الصنف لأنه مستخدم في فواتير أو حركات',
+            ], true)) {
+                throw $exception;
+            }
+
+            Notification::make()
+                ->title($exception->getMessage())
+                ->warning()
+                ->send();
+
+            return false;
+        }
+    }
+
+    protected function isReferenceConflict(QueryException $exception): bool
+    {
+        return (string) $exception->getCode() === '23000'
+            || str_contains($exception->getMessage(), 'REFERENCE constraint');
     }
 
     public static function resolveBuyPrice(int $itemId, int $paymentMethodId): float

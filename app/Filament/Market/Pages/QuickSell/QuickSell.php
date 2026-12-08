@@ -160,7 +160,7 @@ class QuickSell extends Page implements HasSchemas, HasTable
                     'extra_cost' => 0,
                     'rate_markup' => 0,
                     'difference_amount' => 0,
-                    'discount' => 0,
+                    'discount' => $this->work->discount,
                     'grand_total' => $this->work->grand_total,
                     'amount_paid' => $this->work->amount_paid,
                     'balance' => 0,
@@ -229,6 +229,7 @@ class QuickSell extends Page implements HasSchemas, HasTable
         $this->applyQuickDefaults(clearLines: false);
         $this->work->update([
             'lines_subtotal' => 0,
+            'discount' => 0,
             'grand_total' => 0,
             'amount_paid' => 0,
             'balance' => 0,
@@ -253,6 +254,7 @@ class QuickSell extends Page implements HasSchemas, HasTable
 
         $this->work->update([
             'lines_subtotal' => 0,
+            'discount' => 0,
             'grand_total' => 0,
             'amount_paid' => 0,
             'balance' => 0,

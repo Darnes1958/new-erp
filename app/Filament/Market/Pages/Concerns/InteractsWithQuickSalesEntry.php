@@ -226,14 +226,23 @@ trait InteractsWithQuickSalesEntry
             ->where('sales_invoice_work_id', Auth::id())
             ->sum('line_total');
 
+        $discount = round(max(0, (float) ($this->headerData['discount'] ?? $this->work->discount ?? 0)), 3);
+
+        if ($discount > $subtotal) {
+            Notification::make()->title('الخصم لا يجوز أن يتجاوز إجمالي الأصناف')->warning()->send();
+            $discount = $subtotal;
+        }
+
+        $grandTotal = round($subtotal - $discount, 3);
+
         $this->work->fill([
             'lines_subtotal' => $subtotal,
             'extra_cost' => 0,
-            'discount' => 0,
+            'discount' => $discount,
             'rate_markup' => 0,
             'difference_amount' => 0,
-            'grand_total' => $subtotal,
-            'amount_paid' => $subtotal,
+            'grand_total' => $grandTotal,
+            'amount_paid' => $grandTotal,
             'balance' => 0,
         ]);
         $this->work->save();
@@ -331,7 +340,44 @@ trait InteractsWithQuickSalesEntry
                 TextColumn::make('unit_price_primary')
                     ->label('السعر')
                     ->numeric(3)
-                    ->sortable(),
+                    ->sortable()
+                    ->when(
+                        $this->canEditSellPrice(),
+                        fn (TextColumn $column): TextColumn => $column
+                            ->tooltip('اضغط لتعديل السعر')
+                            ->action(
+                                Action::make('updatePrice')
+                                    ->fillForm(fn (SalesInvoiceLineWork $record): array => [
+                                        'unit_price_primary' => $record->unit_price_primary,
+                                    ])
+                                    ->schema([
+                                        TextInput::make('unit_price_primary')
+                                            ->label('السعر الجديد')
+                                            ->required()
+                                            ->numeric()
+                                            ->gt(0),
+                                    ])
+                                    ->modalWidth(Width::Medium)
+                                    ->modalHeading('تعديل السعر')
+                                    ->action(function (SalesInvoiceLineWork $record, array $data): void {
+                                        $price = (float) ($data['unit_price_primary'] ?? 0);
+
+                                        if ($price <= 0) {
+                                            Notification::make()->title('سعر البيع لا يجوز أن يكون صفر')->danger()->send();
+
+                                            return;
+                                        }
+
+                                        $record->update([
+                                            'unit_price_primary' => $price,
+                                            'line_total' => (float) $record->qty_primary * $price,
+                                        ]);
+
+                                        $this->recalculateTotals();
+                                        $this->dispatch('focus-field', field: 'barcode');
+                                    }),
+                            ),
+                    ),
                 TextColumn::make('line_total')
                     ->label('المجموع')
                     ->numeric(3)
