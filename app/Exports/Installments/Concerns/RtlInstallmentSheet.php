@@ -21,9 +21,10 @@ trait RtlInstallmentSheet
         string $totalLabel = 'الإجمالي',
         array $rightAlignedRows = [],
         array $centeredInfoRows = [],
+        ?callable $after = null,
     ): array {
         return [
-            AfterSheet::class => function (AfterSheet $event) use ($headerRow, $columnCount, $columnWidths, $totalAmount, $totalLabel, $rightAlignedRows, $centeredInfoRows): void {
+            AfterSheet::class => function (AfterSheet $event) use ($headerRow, $columnCount, $columnWidths, $totalAmount, $totalLabel, $rightAlignedRows, $centeredInfoRows, $after): void {
                 $sheet = $event->sheet->getDelegate();
                 $sheet->setRightToLeft(true);
 
@@ -120,6 +121,10 @@ trait RtlInstallmentSheet
                     $sheet->getStyle("{$amountColumn}{$totalRow}")
                         ->getAlignment()
                         ->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                }
+
+                if ($after !== null) {
+                    $after($sheet, $headerRow);
                 }
             },
         ];

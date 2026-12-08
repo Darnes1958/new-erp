@@ -75,6 +75,7 @@ class WarehouseTransferService
                 'amount_paid' => 0,
                 'balance' => 0,
                 'notes' => 'نقل داخلي — إذن رقم '.(string) $transfer->id,
+                'is_adjustment' => true,
                 'created_by' => Auth::id(),
             ]);
 

@@ -371,6 +371,10 @@ class SalesInventoryService
             ->whereDate('invoice_date', today())
             ->first();
 
+        if ($invoice && ! $invoice->is_adjustment) {
+            $invoice->forceFill(['is_adjustment' => true])->saveQuietly();
+        }
+
         if (! $invoice) {
             $paymentMethodId = PaymentMethod::query()->orderBy('id')->value('id');
 
@@ -387,6 +391,7 @@ class SalesInventoryService
                 'amount_paid' => 0,
                 'balance' => 0,
                 'notes' => self::FIFO_ADJUSTMENT_NOTES,
+                'is_adjustment' => true,
                 'created_by' => Auth::id(),
             ]);
         }

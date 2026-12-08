@@ -2,6 +2,7 @@
 
 namespace App\Services\Market;
 
+use App\Enums\RentTransactionType;
 use App\Models\Expense;
 use App\Models\InventoryCountLine;
 use App\Models\RentTransaction;
@@ -213,16 +214,33 @@ class ProfitReportService
      */
     protected function rentsByMonth(int $year, ?int $warehouseId): Collection
     {
+        $monthExpression = <<<'SQL'
+TRY_CAST(
+    SUBSTRING(
+        rent_transactions.period_month,
+        COALESCE(
+            NULLIF(CHARINDEX('/', rent_transactions.period_month), 0),
+            NULLIF(CHARINDEX('-', rent_transactions.period_month), 0)
+        ) + 1,
+        2
+    ) AS int
+)
+SQL;
+
         return RentTransaction::query()
             ->join('rent_profiles', 'rent_profiles.id', '=', 'rent_transactions.rent_profile_id')
-            ->whereYear('rent_transactions.transaction_date', $year)
+            ->where('rent_transactions.transaction_type', RentTransactionType::Rent->value)
+            ->where(function ($query) use ($year): void {
+                $query->where('rent_transactions.period_month', 'like', $year.'/%')
+                    ->orWhere('rent_transactions.period_month', 'like', $year.'-%');
+            })
             ->when(
                 filled($warehouseId),
                 fn ($query) => $query->where('rent_profiles.warehouse_id', $warehouseId),
             )
-            ->selectRaw('MONTH(rent_transactions.transaction_date) AS month')
+            ->selectRaw($monthExpression.' AS month')
             ->selectRaw('COALESCE(SUM(rent_transactions.amount), 0) AS total')
-            ->groupByRaw('MONTH(rent_transactions.transaction_date)')
+            ->groupByRaw($monthExpression)
             ->pluck('total', 'month');
     }
 

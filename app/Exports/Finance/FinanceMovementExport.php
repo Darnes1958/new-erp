@@ -16,6 +16,8 @@ use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
 class FinanceMovementExport implements FromCollection, WithHeadings, WithMapping, WithEvents
 {
@@ -59,6 +61,26 @@ class FinanceMovementExport implements FromCollection, WithHeadings, WithMapping
             ];
         }
 
+        if ($this->kind === 'salary' || $this->kind === 'rent') {
+            /** @var SalaryTransaction|RentTransaction $row */
+            $posted = $this->kind === 'salary'
+                ? $service->salaryPostedAmount($row)
+                : $service->rentPostedAmount($row);
+            $withdrawn = $this->kind === 'salary'
+                ? $service->salaryWithdrawnAmount($row)
+                : $service->rentWithdrawnAmount($row);
+
+            return [
+                $row->transaction_date?->format('Y-m-d'),
+                Utf8Text::clean($row->transaction_type?->getLabel()),
+                Utf8Text::clean($service->paymentSourceLabel($row)),
+                $service->formatPeriodMonth($row->period_month),
+                $posted === null ? '' : ErpNumber::money($posted),
+                $withdrawn === null ? '' : ErpNumber::money($withdrawn),
+                Utf8Text::clean($row->notes),
+            ];
+        }
+
         /** @var SalaryTransaction|RentTransaction $row */
         return [
             $row->transaction_date?->format('Y-m-d'),
@@ -78,14 +100,53 @@ class FinanceMovementExport implements FromCollection, WithHeadings, WithMapping
     public function registerEvents(): array
     {
         $layout = $this->headerLayout();
+        $isSplit = in_array($this->kind, ['salary', 'rent'], true);
 
         return $this->rtlSheetEvents(
             headerRow: $layout['headerRow'],
             columnCount: $layout['columnCount'],
             columnWidths: $layout['columnWidths'],
-            totalAmount: (float) $this->rows->sum(fn (Model $row): float => (float) $row->amount),
+            totalAmount: $isSplit ? null : (float) $this->rows->sum(fn (Model $row): float => (float) $row->amount),
             rightAlignedRows: $layout['rightAlignedRows'],
             centeredInfoRows: $layout['centeredInfoRows'],
+            after: $isSplit ? function ($sheet): void {
+                $service = app(FinanceMovementReportService::class);
+                $posted = round((float) $this->rows->sum(function (Model $row) use ($service): float {
+                    if ($this->kind === 'salary' && $row instanceof SalaryTransaction) {
+                        return $service->salaryPostedAmount($row) ?? 0;
+                    }
+
+                    if ($this->kind === 'rent' && $row instanceof RentTransaction) {
+                        return $service->rentPostedAmount($row) ?? 0;
+                    }
+
+                    return 0;
+                }), 3);
+                $withdrawn = round((float) $this->rows->sum(function (Model $row) use ($service): float {
+                    if ($this->kind === 'salary' && $row instanceof SalaryTransaction) {
+                        return $service->salaryWithdrawnAmount($row) ?? 0;
+                    }
+
+                    if ($this->kind === 'rent' && $row instanceof RentTransaction) {
+                        return $service->rentWithdrawnAmount($row) ?? 0;
+                    }
+
+                    return 0;
+                }), 3);
+                $totalRow = $sheet->getHighestRow() + 1;
+
+                $sheet->setCellValue("D{$totalRow}", 'الإجمالي');
+                $sheet->setCellValue("E{$totalRow}", $posted);
+                $sheet->setCellValue("F{$totalRow}", $withdrawn);
+                $sheet->getStyle("D{$totalRow}:F{$totalRow}")->getFont()->setBold(true);
+                $sheet->getStyle("D{$totalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("E{$totalRow}:F{$totalRow}")
+                    ->getNumberFormat()
+                    ->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
+                $sheet->getStyle("E{$totalRow}:F{$totalRow}")
+                    ->getAlignment()
+                    ->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            } : null,
         );
     }
 
@@ -107,6 +168,45 @@ class FinanceMovementExport implements FromCollection, WithHeadings, WithMapping
 
         $companyName = Utf8Text::clean($this->company?->CompanyName);
         $companySuffix = Utf8Text::clean($this->company?->CompanyNameSuffix);
+
+        if ($this->kind === 'salary' || $this->kind === 'rent') {
+            $postedHeading = $this->kind === 'salary' ? 'إدراج المرتب والإضافة' : 'إدراج الإيجار';
+            $withdrawnHeading = $this->kind === 'salary' ? 'السحب والخصم' : 'السحب';
+            $centeredInfoRows = [4, 6];
+            $headings = [
+                [$companyName],
+                [$companySuffix],
+                [''],
+                [$this->reportTitle],
+                [''],
+                ['الرصيد : '.ErpNumber::money($this->balance ?? 0)],
+            ];
+
+            if (filled($this->subtitle)) {
+                $centeredInfoRows[] = 7;
+                $headings[] = [$this->subtitle];
+            }
+
+            $headings[] = [''];
+            $headings[] = ['التاريخ', 'البيان', 'دفعت من', 'عن شهر', $postedHeading, $withdrawnHeading, 'ملاحظات'];
+
+            return $this->headerLayout = [
+                'headings' => $headings,
+                'headerRow' => count($headings),
+                'columnCount' => 7,
+                'columnWidths' => [
+                    'A' => 14,
+                    'B' => 14,
+                    'C' => 24,
+                    'D' => 14,
+                    'E' => 24,
+                    'F' => 16,
+                    'G' => 32,
+                ],
+                'rightAlignedRows' => [1, 2],
+                'centeredInfoRows' => $centeredInfoRows,
+            ];
+        }
 
         if ($this->kind === 'expense') {
             $centeredInfoRows = [4];

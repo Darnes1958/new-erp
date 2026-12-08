@@ -32,7 +32,7 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\Summarizers\Sum;
+use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -66,6 +66,10 @@ class SalaryMovementReportPage extends Page implements HasActions, HasForms, Has
 
     public ?int $salaryProfileId = null;
 
+    public ?string $dateFrom = null;
+
+    public ?string $dateTo = null;
+
     public static function shouldRegisterNavigation(): bool
     {
         $user = Auth::user();
@@ -82,6 +86,8 @@ class SalaryMovementReportPage extends Page implements HasActions, HasForms, Has
     {
         $this->filtersForm->fill([
             'salaryProfileId' => $this->salaryProfileId,
+            'dateFrom' => $this->dateFrom,
+            'dateTo' => $this->dateTo,
         ]);
     }
 
@@ -110,6 +116,24 @@ class SalaryMovementReportPage extends Page implements HasActions, HasForms, Has
                                 $this->salaryProfileId = filled($state) ? (int) $state : null;
                                 $this->resetTable();
                             }),
+                        DatePicker::make('dateFrom')
+                            ->columnSpan(2)
+                            ->hiddenLabel()
+                            ->prefix('من')
+                            ->live()
+                            ->afterStateUpdated(function (mixed $state): void {
+                                $this->dateFrom = filled($state) ? (string) $state : null;
+                                $this->resetTable();
+                            }),
+                        DatePicker::make('dateTo')
+                            ->columnSpan(2)
+                            ->hiddenLabel()
+                            ->prefix('إلي')
+                            ->live()
+                            ->afterStateUpdated(function (mixed $state): void {
+                                $this->dateTo = filled($state) ? (string) $state : null;
+                                $this->resetTable();
+                            }),
                         Placeholder::make('balance')
                             ->columnSpan(2)
                             ->label('الرصيد')
@@ -135,12 +159,22 @@ class SalaryMovementReportPage extends Page implements HasActions, HasForms, Has
                             ->columnSpan(1)
                             ->extraAttributes(['class' => 'finance-compact-exports']),
                     ])
-                    ->columns(6),
+                    ->columns(10),
             ])
             ->extraAttributes(['class' => 'gap-y-2']);
     }
 
     public function updatedSalaryProfileId(): void
+    {
+        $this->resetTable();
+    }
+
+    public function updatedDateFrom(): void
+    {
+        $this->resetTable();
+    }
+
+    public function updatedDateTo(): void
     {
         $this->resetTable();
     }
@@ -172,15 +206,18 @@ class SalaryMovementReportPage extends Page implements HasActions, HasForms, Has
                 TextColumn::make('period_month')
                     ->label('عن شهر')
                     ->formatStateUsing(fn (?string $state): string => $service->formatPeriodMonth($state)),
-                TextColumn::make('amount')
-                    ->label('المبلغ')
-                    ->numeric(3)
-                    ->sortable()
-                    ->summarize(
-                        Sum::make()
-                            ->label('')
-                            ->numeric(decimalPlaces: 3, decimalSeparator: '.', thousandsSeparator: ','),
-                    ),
+                TextColumn::make('posted_amount')
+                    ->label('إدراج المرتب والإضافة')
+                    ->state(fn (SalaryTransaction $record): ?float => $service->salaryPostedAmount($record))
+                    ->numeric(decimalPlaces: 3, decimalSeparator: '.', thousandsSeparator: ',')
+                    ->placeholder('')
+                    ->summarize($this->salarySideSummarizer(true)),
+                TextColumn::make('withdrawn_amount')
+                    ->label('السحب والخصم')
+                    ->state(fn (SalaryTransaction $record): ?float => $service->salaryWithdrawnAmount($record))
+                    ->numeric(decimalPlaces: 3, decimalSeparator: '.', thousandsSeparator: ',')
+                    ->placeholder('')
+                    ->summarize($this->salarySideSummarizer(false)),
                 TextColumn::make('notes')
                     ->label('ملاحظات')
                     ->limit(40),
@@ -290,7 +327,11 @@ class SalaryMovementReportPage extends Page implements HasActions, HasForms, Has
             return SalaryTransaction::query()->whereRaw('1 = 0');
         }
 
-        return app(FinanceMovementReportService::class)->salaryTransactionsQuery($this->salaryProfileId);
+        return app(FinanceMovementReportService::class)->salaryTransactionsQuery(
+            $this->salaryProfileId,
+            $this->dateFrom,
+            $this->dateTo,
+        );
     }
 
     protected function validateReportFilters(): bool
@@ -327,6 +368,7 @@ class SalaryMovementReportPage extends Page implements HasActions, HasForms, Has
                 $rows,
                 $profile?->name ?? '',
                 (float) ($profile?->balance ?? 0),
+                subtitle: $this->periodSubtitle(),
             ),
         );
     }
@@ -344,9 +386,48 @@ class SalaryMovementReportPage extends Page implements HasActions, HasForms, Has
         return app(FinanceExcelService::class)->movementReport(
             rows: $rows,
             reportTitle: 'كشف حساب مرتب الموظف : '.($profile?->name ?? ''),
-            kind: 'transaction',
+            kind: 'salary',
             balance: (float) ($profile?->balance ?? 0),
+            subtitle: $this->periodSubtitle(),
             filename: 'salary-movement.xlsx',
         );
+    }
+
+    protected function periodSubtitle(): ?string
+    {
+        $from = filled($this->dateFrom) ? $this->dateFrom : null;
+        $to = filled($this->dateTo) ? $this->dateTo : null;
+
+        if ($from === null && $to === null) {
+            return null;
+        }
+
+        if ($from !== null && $to !== null) {
+            return 'من '.$from.' إلي '.$to;
+        }
+
+        if ($from !== null) {
+            return 'من '.$from;
+        }
+
+        return 'إلي '.$to;
+    }
+
+    protected function salarySideSummarizer(bool $posted): Summarizer
+    {
+        $types = $posted
+            ? [SalaryTransactionType::Salary->value, SalaryTransactionType::Addition->value]
+            : [SalaryTransactionType::Withdrawal->value, SalaryTransactionType::Deduction->value];
+
+        return Summarizer::make()
+            ->label('')
+            ->using(function ($query) use ($types): float {
+                if ($query === null) {
+                    return 0;
+                }
+
+                return round((float) $query->whereIn('transaction_type', $types)->sum('amount'), 3);
+            })
+            ->numeric(decimalPlaces: 3, decimalSeparator: '.', thousandsSeparator: ',');
     }
 }

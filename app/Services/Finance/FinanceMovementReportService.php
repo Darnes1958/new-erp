@@ -2,6 +2,8 @@
 
 namespace App\Services\Finance;
 
+use App\Enums\RentTransactionType;
+use App\Enums\SalaryTransactionType;
 use App\Models\Expense;
 use App\Models\RentProfile;
 use App\Models\RentTransaction;
@@ -22,18 +24,58 @@ class FinanceMovementReportService
             ->when(filled($dateTo), fn (Builder $query): Builder => $query->whereDate('expense_date', '<=', $dateTo));
     }
 
-    public function salaryTransactionsQuery(?int $salaryProfileId): Builder
+    public function salaryTransactionsQuery(?int $salaryProfileId, ?string $dateFrom = null, ?string $dateTo = null): Builder
     {
         return SalaryTransaction::query()
             ->with(['bankAccount', 'cashBox'])
-            ->when(filled($salaryProfileId), fn (Builder $query): Builder => $query->where('salary_profile_id', $salaryProfileId));
+            ->when(filled($salaryProfileId), fn (Builder $query): Builder => $query->where('salary_profile_id', $salaryProfileId))
+            ->when(filled($dateFrom), fn (Builder $query): Builder => $query->whereDate('transaction_date', '>=', $dateFrom))
+            ->when(filled($dateTo), fn (Builder $query): Builder => $query->whereDate('transaction_date', '<=', $dateTo));
     }
 
-    public function rentTransactionsQuery(?int $rentProfileId): Builder
+    public function salaryPostedAmount(SalaryTransaction $transaction): ?float
+    {
+        if (! in_array($transaction->transaction_type, [SalaryTransactionType::Salary, SalaryTransactionType::Addition], true)) {
+            return null;
+        }
+
+        return (float) $transaction->amount;
+    }
+
+    public function salaryWithdrawnAmount(SalaryTransaction $transaction): ?float
+    {
+        if (! in_array($transaction->transaction_type, [SalaryTransactionType::Withdrawal, SalaryTransactionType::Deduction], true)) {
+            return null;
+        }
+
+        return (float) $transaction->amount;
+    }
+
+    public function rentTransactionsQuery(?int $rentProfileId, ?string $dateFrom = null, ?string $dateTo = null): Builder
     {
         return RentTransaction::query()
             ->with(['bankAccount', 'cashBox'])
-            ->when(filled($rentProfileId), fn (Builder $query): Builder => $query->where('rent_profile_id', $rentProfileId));
+            ->when(filled($rentProfileId), fn (Builder $query): Builder => $query->where('rent_profile_id', $rentProfileId))
+            ->when(filled($dateFrom), fn (Builder $query): Builder => $query->whereDate('transaction_date', '>=', $dateFrom))
+            ->when(filled($dateTo), fn (Builder $query): Builder => $query->whereDate('transaction_date', '<=', $dateTo));
+    }
+
+    public function rentPostedAmount(RentTransaction $transaction): ?float
+    {
+        if ($transaction->transaction_type !== RentTransactionType::Rent) {
+            return null;
+        }
+
+        return (float) $transaction->amount;
+    }
+
+    public function rentWithdrawnAmount(RentTransaction $transaction): ?float
+    {
+        if ($transaction->transaction_type !== RentTransactionType::Withdrawal) {
+            return null;
+        }
+
+        return (float) $transaction->amount;
     }
 
     public function paymentSourceLabel(Model $record): string

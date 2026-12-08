@@ -26,9 +26,18 @@
             <td style="border: none; width: 12%; font-size: 12pt;">اجمالي التقسيط</td>
             <td style="width: 15%; border: none;">{{ \App\Support\ErpNumber::money($contract->contract_total) }}</td>
             <td style="border: none; width: 6%;"></td>
-            <td style="border: none; width: 15%; font-size: 12pt;">{{ $contract->mergedFromPreviousLabel() ? 'مدمج من عقد سابق' : '' }}</td>
-            <td style="width: 24%; text-align: center; border: none;">{{ $contract->mergedFromPreviousLabel() }}</td>
+            <td style="border: none; width: 15%; font-size: 12pt;">القسط</td>
+            <td style="width: 24%; text-align: center; border: none;">{{ \App\Support\ErpNumber::money($contract->installment_amount) }}</td>
         </tr>
+        @if ($contract->mergedFromPreviousLabel())
+            <tr style="border: none; line-height: 18px;">
+                <td style="border: none; width: 12%; font-size: 12pt;">مدمج من عقد سابق</td>
+                <td style="width: 15%; text-align: center; border: none;">{{ $contract->mergedFromPreviousLabel() }}</td>
+                <td style="border: none; width: 6%;"></td>
+                <td style="border: none; width: 15%; font-size: 12pt;"></td>
+                <td style="width: 24%; border: none;"></td>
+            </tr>
+        @endif
         <tr style="border: none; line-height: 18px;">
             <td style="border: none; width: 12%; font-size: 12pt;">المطلوب</td>
             <td style="width: 15%; border: none;">{{ \App\Support\ErpNumber::money($contract->balance) }}</td>
@@ -37,11 +46,11 @@
             <td style="width: 24%; text-align: center; border: none;">{{ \App\Support\ErpNumber::money($contract->total_paid) }}</td>
         </tr>
         <tr style="border: none; line-height: 18px;">
-            <td style="border: none; width: 12%; font-size: 12pt;">القسط</td>
-            <td style="width: 15%; border: none;">{{ \App\Support\ErpNumber::money($contract->installment_amount) }}</td>
+            <td style="border: none; width: 12%; font-size: 12pt;">عدد الأقساط</td>
+            <td style="width: 15%; text-align: center; border: none;">{{ $contract->installment_count }}</td>
             <td style="border: none; width: 6%;"></td>
-            <td style="border: none; width: 15%; font-size: 12pt;">عدد الأقساط</td>
-            <td style="width: 24%; text-align: center; border: none;">{{ $contract->installment_count }}</td>
+            <td style="border: none; width: 15%; font-size: 12pt;">المتبقية</td>
+            <td style="width: 24%; text-align: center; border: none; color: #dc2626; font-weight: bold;">{{ (int) $contract->installments_remaining }}</td>
         </tr>
         @if ((int) $contract->cheques_in > 0)
             <tr style="border: none; line-height: 18px;">

@@ -22,7 +22,52 @@
         $total = 0.0;
     @endphp
 
-    @if ($kind === 'expense')
+    @if (in_array($kind, ['salary', 'rent'], true))
+        @php
+            $postedTotal = 0.0;
+            $withdrawnTotal = 0.0;
+            $postedLabel = $kind === 'salary' ? 'إدراج المرتب والإضافة' : 'إدراج الإيجار';
+            $withdrawnLabel = $kind === 'salary' ? 'السحب والخصم' : 'السحب';
+        @endphp
+        <table>
+            <thead>
+            <tr>
+                <th style="width: 11%;">التاريخ</th>
+                <th style="width: 10%;">البيان</th>
+                <th>دفعت من</th>
+                <th style="width: 10%;">عن شهر</th>
+                <th style="width: 16%;">{{ $postedLabel }}</th>
+                <th style="width: 13%;">{{ $withdrawnLabel }}</th>
+                <th style="width: 18%;">ملاحظات</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach ($rows as $row)
+                @php
+                    $posted = $kind === 'salary' ? $service->salaryPostedAmount($row) : $service->rentPostedAmount($row);
+                    $withdrawn = $kind === 'salary' ? $service->salaryWithdrawnAmount($row) : $service->rentWithdrawnAmount($row);
+                    $postedTotal += $posted ?? 0;
+                    $withdrawnTotal += $withdrawn ?? 0;
+                @endphp
+                <tr>
+                    <td style="text-align: center;">{{ $row->transaction_date?->format('Y-m-d') }}</td>
+                    <td style="text-align: center;">{{ \App\Support\Utf8Text::clean($row->transaction_type?->getLabel()) }}</td>
+                    <td>{{ \App\Support\Utf8Text::clean($service->paymentSourceLabel($row)) }}</td>
+                    <td style="text-align: center;">{{ $service->formatPeriodMonth($row->period_month) }}</td>
+                    <td style="text-align: center;">{{ $posted === null ? '' : \App\Support\ErpNumber::money($posted) }}</td>
+                    <td style="text-align: center;">{{ $withdrawn === null ? '' : \App\Support\ErpNumber::money($withdrawn) }}</td>
+                    <td>{{ \App\Support\Utf8Text::clean($row->notes) }}</td>
+                </tr>
+            @endforeach
+            <tr style="font-weight: bold;">
+                <td colspan="4" style="text-align: center;">الإجمالي</td>
+                <td style="text-align: center;">{{ \App\Support\ErpNumber::money($postedTotal) }}</td>
+                <td style="text-align: center;">{{ \App\Support\ErpNumber::money($withdrawnTotal) }}</td>
+                <td></td>
+            </tr>
+            </tbody>
+        </table>
+    @elseif ($kind === 'expense')
         <table>
             <thead>
             <tr>

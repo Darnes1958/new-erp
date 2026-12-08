@@ -204,6 +204,10 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
                     ->state(fn (): ?string => $this->contract ? number_format((float) $this->contract->contract_total, 3, '.', ',') : null)
                     ->label('قيمة العقد')
                     ->columnSpan(2),
+                TextEntry::make('installment_amount')
+                    ->state(fn (): ?string => $this->contract ? number_format((float) $this->contract->installment_amount, 3, '.', ',') : null)
+                    ->label('القسط')
+                    ->columnSpan(2),
                 TextEntry::make('merged_from_previous')
                     ->state(fn (): ?string => $this->contract?->mergedFromPreviousLabel())
                     ->label('مدمج من عقد سابق')
@@ -215,9 +219,11 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
                     ->state(fn (): ?int => $this->contract?->installment_count)
                     ->label('عدد الأقساط')
                     ->columnSpan(2),
-                TextEntry::make('installment_amount')
-                    ->state(fn (): ?string => $this->contract ? number_format((float) $this->contract->installment_amount, 3, '.', ',') : null)
-                    ->label('القسط')
+                TextEntry::make('installments_remaining')
+                    ->state(fn (): ?int => $this->contract === null ? null : (int) $this->contract->installments_remaining)
+                    ->label('المتبقية')
+                    ->color('danger')
+                    ->weight(FontWeight::Bold)
                     ->columnSpan(2),
                 TextEntry::make('cheques_in')
                     ->state(fn (): ?int => (int) ($this->contract?->cheques_in ?? 0))

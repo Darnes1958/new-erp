@@ -140,6 +140,16 @@ class PurchaseInvoice extends CompanyModel
     {
         $subtotal = (float) $this->lines()->sum('line_cost_total');
 
+        if ($this->is_adjustment) {
+            $this->forceFill([
+                'lines_subtotal' => $subtotal,
+                'amount_paid' => $subtotal,
+                'balance' => 0,
+            ])->saveQuietly();
+
+            return;
+        }
+
         $this->forceFill([
             'lines_subtotal' => $subtotal,
             'balance' => $subtotal - (float) $this->discount - static::totalPaymentsForInvoice((int) $this->id),

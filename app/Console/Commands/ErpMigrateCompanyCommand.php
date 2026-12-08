@@ -12,27 +12,29 @@ use Symfony\Component\Finder\SplFileInfo;
 class ErpMigrateCompanyCommand extends Command
 {
     protected $signature = 'erp:migrate-company
-        {connection : Company database connection name (e.g. BenTaher_erp)}
-        {--fresh : Drop all tables on the company database before migrating}';
+        {connection? : Company database connection. Omit to migrate every company in config/erp.php}
+        {--fresh : Drop all tables on one named company database before migrating}';
 
-    protected $description = 'Run company-schema migrations on a single ERP company database';
+    protected $description = 'Run company-schema migrations for one company or every company listed in config/erp.php';
 
     public function handle(Migrator $migrator): int
     {
-        $connection = (string) $this->argument('connection');
+        $requested = $this->argument('connection');
+        $connections = filled($requested)
+            ? [(string) $requested]
+            : array_values(array_unique(config('erp.company_connections', [])));
 
-        if (! config("database.connections.{$connection}")) {
-            $this->error("Database connection [{$connection}] is not configured.");
+        if ($connections === []) {
+            $this->error('No company connections are listed in config/erp.php.');
 
             return self::FAILURE;
         }
 
-        if (($this->freshOption())) {
-            $this->warn("Dropping all tables on [{$connection}]…");
-            app(SqlServerDatabaseWiper::class)->wipe($connection);
-        }
+        if ($this->freshOption() && ! filled($requested)) {
+            $this->error('Refusing --fresh without a company name. Name one company so the other databases stay intact.');
 
-        config(['erp.company_connections' => [$connection]]);
+            return self::FAILURE;
+        }
 
         $paths = $this->companyMigrationPaths();
 
@@ -42,6 +44,43 @@ class ErpMigrateCompanyCommand extends Command
             return self::FAILURE;
         }
 
+        $failed = [];
+
+        foreach ($connections as $connection) {
+            try {
+                $this->migrateConnection($migrator, $connection, $paths);
+            } catch (\Throwable $e) {
+                $failed[] = $connection;
+                $this->error("Failed [{$connection}]: ".$e->getMessage());
+            }
+        }
+
+        if ($failed !== []) {
+            $this->error('Migrations failed for: '.implode(', ', $failed));
+
+            return self::FAILURE;
+        }
+
+        $this->info('Company migrations completed for '.count($connections).' company database(s).');
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @param  list<string>  $paths
+     */
+    protected function migrateConnection(Migrator $migrator, string $connection, array $paths): void
+    {
+        if (! config("database.connections.{$connection}")) {
+            throw new \RuntimeException('database connection is not configured.');
+        }
+
+        if ($this->freshOption()) {
+            $this->warn("Dropping all tables on [{$connection}]…");
+            app(SqlServerDatabaseWiper::class)->wipe($connection);
+        }
+
+        config(['erp.company_connections' => [$connection]]);
         $migrator->setConnection($connection);
 
         if (! $migrator->repositoryExists()) {
@@ -51,13 +90,8 @@ class ErpMigrateCompanyCommand extends Command
         }
 
         $this->info("Migrating company schema on [{$connection}]…");
-        $this->line('Company migrations: '.count($paths));
-
         $migrator->run($paths);
-
         $this->info("Company migrations completed for [{$connection}].");
-
-        return self::SUCCESS;
     }
 
     /**

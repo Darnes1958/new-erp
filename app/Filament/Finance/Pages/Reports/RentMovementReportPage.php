@@ -32,7 +32,7 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\Summarizers\Sum;
+use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -66,6 +66,10 @@ class RentMovementReportPage extends Page implements HasActions, HasForms, HasTa
 
     public ?int $rentProfileId = null;
 
+    public ?string $dateFrom = null;
+
+    public ?string $dateTo = null;
+
     public static function shouldRegisterNavigation(): bool
     {
         $user = Auth::user();
@@ -82,6 +86,8 @@ class RentMovementReportPage extends Page implements HasActions, HasForms, HasTa
     {
         $this->filtersForm->fill([
             'rentProfileId' => $this->rentProfileId,
+            'dateFrom' => $this->dateFrom,
+            'dateTo' => $this->dateTo,
         ]);
     }
 
@@ -105,7 +111,29 @@ class RentMovementReportPage extends Page implements HasActions, HasForms, HasTa
                             ->options(fn (): array => RentProfile::query()->orderBy('name')->pluck('name', 'id')->all())
                             ->searchable()
                             ->preload()
-                            ->live(),
+                            ->live()
+                            ->afterStateUpdated(function (mixed $state): void {
+                                $this->rentProfileId = filled($state) ? (int) $state : null;
+                                $this->resetTable();
+                            }),
+                        DatePicker::make('dateFrom')
+                            ->columnSpan(2)
+                            ->hiddenLabel()
+                            ->prefix('من')
+                            ->live()
+                            ->afterStateUpdated(function (mixed $state): void {
+                                $this->dateFrom = filled($state) ? (string) $state : null;
+                                $this->resetTable();
+                            }),
+                        DatePicker::make('dateTo')
+                            ->columnSpan(2)
+                            ->hiddenLabel()
+                            ->prefix('إلي')
+                            ->live()
+                            ->afterStateUpdated(function (mixed $state): void {
+                                $this->dateTo = filled($state) ? (string) $state : null;
+                                $this->resetTable();
+                            }),
                         Placeholder::make('balance')
                             ->columnSpan(2)
                             ->label('الرصيد')
@@ -131,12 +159,22 @@ class RentMovementReportPage extends Page implements HasActions, HasForms, HasTa
                             ->columnSpan(1)
                             ->extraAttributes(['class' => 'finance-compact-exports']),
                     ])
-                    ->columns(6),
+                    ->columns(10),
             ])
             ->extraAttributes(['class' => 'gap-y-2']);
     }
 
     public function updatedRentProfileId(): void
+    {
+        $this->resetTable();
+    }
+
+    public function updatedDateFrom(): void
+    {
+        $this->resetTable();
+    }
+
+    public function updatedDateTo(): void
     {
         $this->resetTable();
     }
@@ -166,15 +204,18 @@ class RentMovementReportPage extends Page implements HasActions, HasForms, HasTa
                 TextColumn::make('period_month')
                     ->label('عن شهر')
                     ->formatStateUsing(fn (?string $state): string => $service->formatPeriodMonth($state)),
-                TextColumn::make('amount')
-                    ->label('المبلغ')
-                    ->numeric(3)
-                    ->sortable()
-                    ->summarize(
-                        Sum::make()
-                            ->label('')
-                            ->numeric(decimalPlaces: 3, decimalSeparator: '.', thousandsSeparator: ','),
-                    ),
+                TextColumn::make('posted_amount')
+                    ->label('إدراج الإيجار')
+                    ->state(fn (RentTransaction $record): ?float => $service->rentPostedAmount($record))
+                    ->numeric(decimalPlaces: 3, decimalSeparator: '.', thousandsSeparator: ',')
+                    ->placeholder('')
+                    ->summarize($this->rentSideSummarizer(true)),
+                TextColumn::make('withdrawn_amount')
+                    ->label('السحب')
+                    ->state(fn (RentTransaction $record): ?float => $service->rentWithdrawnAmount($record))
+                    ->numeric(decimalPlaces: 3, decimalSeparator: '.', thousandsSeparator: ',')
+                    ->placeholder('')
+                    ->summarize($this->rentSideSummarizer(false)),
                 TextColumn::make('notes')
                     ->label('ملاحظات')
                     ->limit(40),
@@ -280,7 +321,11 @@ class RentMovementReportPage extends Page implements HasActions, HasForms, HasTa
 
     protected function buildReportQuery(): Builder
     {
-        return app(FinanceMovementReportService::class)->rentTransactionsQuery($this->rentProfileId);
+        return app(FinanceMovementReportService::class)->rentTransactionsQuery(
+            $this->rentProfileId,
+            $this->dateFrom,
+            $this->dateTo,
+        );
     }
 
     protected function validateReportFilters(): bool
@@ -317,6 +362,7 @@ class RentMovementReportPage extends Page implements HasActions, HasForms, HasTa
                 $rows,
                 $profile?->name ?? '',
                 (float) ($profile?->balance ?? 0),
+                subtitle: $this->periodSubtitle(),
             ),
         );
     }
@@ -334,9 +380,48 @@ class RentMovementReportPage extends Page implements HasActions, HasForms, HasTa
         return app(FinanceExcelService::class)->movementReport(
             rows: $rows,
             reportTitle: 'كشف حساب إيجار : '.($profile?->name ?? ''),
-            kind: 'transaction',
+            kind: 'rent',
             balance: (float) ($profile?->balance ?? 0),
+            subtitle: $this->periodSubtitle(),
             filename: 'rent-movement.xlsx',
         );
+    }
+
+    protected function periodSubtitle(): ?string
+    {
+        $from = filled($this->dateFrom) ? $this->dateFrom : null;
+        $to = filled($this->dateTo) ? $this->dateTo : null;
+
+        if ($from === null && $to === null) {
+            return null;
+        }
+
+        if ($from !== null && $to !== null) {
+            return 'من '.$from.' إلي '.$to;
+        }
+
+        if ($from !== null) {
+            return 'من '.$from;
+        }
+
+        return 'إلي '.$to;
+    }
+
+    protected function rentSideSummarizer(bool $posted): Summarizer
+    {
+        $type = $posted
+            ? RentTransactionType::Rent->value
+            : RentTransactionType::Withdrawal->value;
+
+        return Summarizer::make()
+            ->label('')
+            ->using(function ($query) use ($type): float {
+                if ($query === null) {
+                    return 0;
+                }
+
+                return round((float) $query->where('transaction_type', $type)->sum('amount'), 3);
+            })
+            ->numeric(decimalPlaces: 3, decimalSeparator: '.', thousandsSeparator: ',');
     }
 }

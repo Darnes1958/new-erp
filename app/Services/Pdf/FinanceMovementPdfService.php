@@ -17,12 +17,14 @@ class FinanceMovementPdfService
         string $profileName,
         float $balance,
         ?OurCompany $company = null,
+        ?string $subtitle = null,
     ): PdfBuilder {
         return Pdf::view('pdf.finance.movement-report', [
             'company' => $company ?? OurCompany::forCurrentUser(),
             'reportTitle' => 'كشف حساب مرتب الموظف : '.$profileName,
             'balance' => $balance,
-            'kind' => 'transaction',
+            'subtitle' => $subtitle,
+            'kind' => 'salary',
             'rows' => $rows,
         ])->name('salary-movement.pdf');
     }
@@ -35,12 +37,14 @@ class FinanceMovementPdfService
         string $profileName,
         float $balance,
         ?OurCompany $company = null,
+        ?string $subtitle = null,
     ): PdfBuilder {
         return Pdf::view('pdf.finance.movement-report', [
             'company' => $company ?? OurCompany::forCurrentUser(),
             'reportTitle' => 'كشف حساب إيجار : '.$profileName,
             'balance' => $balance,
-            'kind' => 'transaction',
+            'subtitle' => $subtitle,
+            'kind' => 'rent',
             'rows' => $rows,
         ])->name('rent-movement.pdf');
     }
