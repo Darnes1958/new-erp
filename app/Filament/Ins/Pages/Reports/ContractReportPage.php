@@ -528,7 +528,7 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
         }
 
         $contract = InstallmentContract::query()
-            ->with(['customer', 'installmentBank', 'payrollBank', 'surpluses', 'salesInvoice.lines.item'])
+            ->with(['customer', 'installmentBank', 'payrollBank', 'surpluses', 'salesInvoice.warehouse', 'salesInvoice.lines.item'])
             ->find($contractId);
 
         if (! $contract) {

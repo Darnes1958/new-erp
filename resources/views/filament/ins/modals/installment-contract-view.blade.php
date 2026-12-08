@@ -268,6 +268,11 @@
                 <span class="ins-contract-view-modal__label">فاتورة البيع</span>
                 <span class="ins-contract-view-modal__value">{{ $contract?->salesInvoice?->id ?? '—' }}</span>
             </div>
+            @if ($contract?->salesInvoice?->warehouse?->name)
+                <div class="ins-contract-view-modal__detail--full">
+                    <span class="ins-contract-view-modal__value">صدرت من {{ $contract->salesInvoice->warehouse->name }}</span>
+                </div>
+            @endif
             @if (filled($contract?->notes))
                 <div class="ins-contract-view-modal__detail--full">
                     <span class="ins-contract-view-modal__label">ملاحظات</span>

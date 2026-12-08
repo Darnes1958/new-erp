@@ -35,6 +35,12 @@
                         </div>
                     @endif
 
+                    @if ($contract->salesInvoice?->warehouse?->name)
+                        <div style="margin-top: 1rem; font-weight: 700;">
+                            صدرت من {{ $contract->salesInvoice->warehouse->name }}
+                        </div>
+                    @endif
+
                     @if ($contract->salesInvoice?->lines?->isNotEmpty())
                         <div style="margin-top: 2.25rem; font-size: 0.8rem; line-height: 1.35;">
                             <div class="text-primary-600 dark:text-primary-400" style="margin-bottom: 0.35rem; font-size: 0.85rem; font-weight: 700;">

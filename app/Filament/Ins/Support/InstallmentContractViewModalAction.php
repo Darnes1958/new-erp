@@ -38,6 +38,7 @@ final class InstallmentContractViewModalAction
             'customer',
             'installmentBank',
             'workplace',
+            'salesInvoice.warehouse',
             'salesInvoice.lines.item',
         ])->load([
             'deductions' => fn ($query) => $query->orderBy('sequence')->orderBy('id'),
