@@ -148,6 +148,13 @@ class InstallmentBankReportService
                 $dateFrom,
                 $dateTo,
             ),
+            BankReportType::StopMessages => app(InstallmentStopReportService::class)->stoppedContractsQuery(
+                $filterBy,
+                $installmentBankId,
+                $payrollBankId,
+                $dateFrom,
+                $dateTo,
+            ),
             default => $this->contractsReportQuery(
                 $type,
                 $filterBy,
@@ -192,6 +199,22 @@ class InstallmentBankReportService
         }
 
         return $lines;
+    }
+
+    public function stoppedContractsQuery(
+        int $filterBy,
+        ?int $installmentBankId,
+        ?int $payrollBankId,
+        ?string $dateFrom = null,
+        ?string $dateTo = null,
+    ): Builder {
+        return app(InstallmentStopReportService::class)->stoppedContractsQuery(
+            $filterBy,
+            $installmentBankId,
+            $payrollBankId,
+            $dateFrom,
+            $dateTo,
+        );
     }
 
     /**

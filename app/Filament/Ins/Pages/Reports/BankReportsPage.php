@@ -265,6 +265,16 @@ class BankReportsPage extends Page implements HasActions, HasForms, HasTable
                     );
                 }
 
+                if ($type === BankReportType::StopMessages) {
+                    return $service->stoppedContractsQuery(
+                        $this->filterBy,
+                        $this->installmentBankId,
+                        $this->payrollBankId,
+                        $this->dateFrom,
+                        $this->dateTo,
+                    );
+                }
+
                 return $service->contractsReportQuery(
                     $type,
                     $this->filterBy,
@@ -365,6 +375,11 @@ class BankReportsPage extends Page implements HasActions, HasForms, HasTable
                     ->label('تاريخ العقد')
                     ->date('Y-m-d')
                     ->visible(fn (): bool => $type === BankReportType::Late)
+                    ->color('info'),
+                TextColumn::make('stop.stop_date')
+                    ->label('تاريخ الإيقاف')
+                    ->date('Y-m-d')
+                    ->visible(fn (): bool => $type === BankReportType::StopMessages)
                     ->color('info'),
             ])
             ->defaultSort('id')
@@ -514,6 +529,13 @@ class BankReportsPage extends Page implements HasActions, HasForms, HasTable
                 $this->dateTo,
             )->get(),
             BankReportType::Uncollected => $service->uncollectedContractsQuery(
+                $this->filterBy,
+                $this->installmentBankId,
+                $this->payrollBankId,
+                $this->dateFrom,
+                $this->dateTo,
+            )->get(),
+            BankReportType::StopMessages => $service->stoppedContractsQuery(
                 $this->filterBy,
                 $this->installmentBankId,
                 $this->payrollBankId,

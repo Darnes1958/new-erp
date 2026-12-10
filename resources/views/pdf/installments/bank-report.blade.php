@@ -129,6 +129,55 @@
             @endforeach
             </tbody>
         </table>
+    @elseif ($type === \App\Enums\BankReportType::StopMessages)
+        <table>
+            <thead>
+            <tr>
+                <th>اسم الزبون</th>
+                <th style="width: 10%;">رقم العقد</th>
+                <th style="width: 16%;">رقم الحساب</th>
+                <th style="width: 12%;">اجمالي العقد</th>
+                <th style="width: 10%;">القسط</th>
+                <th style="width: 10%;">المسدد</th>
+                <th style="width: 10%;">الرصيد</th>
+                <th style="width: 12%;">تاريخ الإيقاف</th>
+            </tr>
+            </thead>
+            <tbody>
+            @php
+                $sumContractTotal = 0;
+                $sumPaid = 0;
+                $sumBalance = 0;
+            @endphp
+            @foreach ($rows as $row)
+                @php
+                    $sumContractTotal += (float) $row->contract_total;
+                    $sumPaid += (float) $row->total_paid;
+                    $sumBalance += (float) $row->balance;
+                @endphp
+                <tr>
+                    <td>{{ \App\Support\Utf8Text::clean($row->customer?->name) }}</td>
+                    <td style="text-align: center;">{{ $row->id }}</td>
+                    <td style="text-align: center;">{{ \App\Support\Utf8Text::clean($row->bank_account_number) }}</td>
+                    <td style="text-align: center;">{{ \App\Support\ErpNumber::money($row->contract_total) }}</td>
+                    <td style="text-align: center;">{{ \App\Support\ErpNumber::money($row->installment_amount) }}</td>
+                    <td style="text-align: center;">{{ \App\Support\ErpNumber::money($row->total_paid) }}</td>
+                    <td style="text-align: center;">{{ \App\Support\ErpNumber::money($row->balance) }}</td>
+                    <td style="text-align: center;">{{ $row->stop?->stop_date?->format('Y-m-d') }}</td>
+                </tr>
+            @endforeach
+            <tr style="font-weight: bold;">
+                <td>الإجمالي</td>
+                <td></td>
+                <td></td>
+                <td style="text-align: center;">{{ \App\Support\ErpNumber::money($sumContractTotal) }}</td>
+                <td></td>
+                <td style="text-align: center;">{{ \App\Support\ErpNumber::money($sumPaid) }}</td>
+                <td style="text-align: center;">{{ \App\Support\ErpNumber::money($sumBalance) }}</td>
+                <td></td>
+            </tr>
+            </tbody>
+        </table>
     @else
         <table>
             <thead>

@@ -52,6 +52,7 @@ class BankReportExport implements FromCollection, WithHeadings, WithMapping, Wit
             BankReportType::Collected => $this->mapCollectedRow($row),
             BankReportType::Late => $this->mapLateRow($row),
             BankReportType::Uncollected => $this->mapUncollectedRow($row),
+            BankReportType::StopMessages => $this->mapStopMessagesRow($row),
             default => $this->mapStandardContractRow($row),
         };
     }
@@ -136,6 +137,7 @@ class BankReportExport implements FromCollection, WithHeadings, WithMapping, Wit
             BankReportType::Collected => ['B', 'F'],
             BankReportType::Late => ['B', 'H'],
             BankReportType::Uncollected => ['B', 'G'],
+            BankReportType::StopMessages => ['B', 'H'],
             default => ['B'],
         };
     }
@@ -224,6 +226,16 @@ class BankReportExport implements FromCollection, WithHeadings, WithMapping, Wit
                 'الرصيد',
                 'تاريخ آخر خصم',
             ],
+            BankReportType::StopMessages => [
+                'اسم الزبون',
+                'رقم العقد',
+                'رقم الحساب',
+                'اجمالي العقد',
+                'القسط',
+                'المسدد',
+                'الرصيد',
+                'تاريخ الإيقاف',
+            ],
             default => [
                 'اسم الزبون',
                 'رقم العقد',
@@ -247,7 +259,7 @@ class BankReportExport implements FromCollection, WithHeadings, WithMapping, Wit
     protected function columnWidths(): array
     {
         return match ($this->type) {
-            BankReportType::Late => [
+            BankReportType::Late, BankReportType::StopMessages => [
                 'A' => 36,
                 'B' => 12,
                 'C' => 20,
@@ -298,12 +310,34 @@ class BankReportExport implements FromCollection, WithHeadings, WithMapping, Wit
                 'E' => (float) $this->rows->sum(fn (InstallmentContract $row): float => (float) $row->total_paid),
                 'F' => (float) $this->rows->sum(fn (InstallmentContract $row): float => (float) $row->balance),
             ],
+            BankReportType::StopMessages => [
+                'D' => (float) $this->rows->sum(fn (InstallmentContract $row): float => (float) $row->contract_total),
+                'F' => (float) $this->rows->sum(fn (InstallmentContract $row): float => (float) $row->total_paid),
+                'G' => (float) $this->rows->sum(fn (InstallmentContract $row): float => (float) $row->balance),
+            ],
             default => [
                 'D' => (float) $this->rows->sum(fn (InstallmentContract $row): float => (float) $row->contract_total),
                 'F' => (float) $this->rows->sum(fn (InstallmentContract $row): float => (float) $row->total_paid),
                 'G' => (float) $this->rows->sum(fn (InstallmentContract $row): float => (float) $row->balance),
             ],
         };
+    }
+
+    /**
+     * @return array<int, string|int|null>
+     */
+    protected function mapStopMessagesRow(InstallmentContract $row): array
+    {
+        return [
+            Utf8Text::clean($row->customer?->name),
+            (string) $row->id,
+            Utf8Text::clean($row->bank_account_number),
+            ErpNumber::money($row->contract_total),
+            ErpNumber::money($row->installment_amount),
+            ErpNumber::money($row->total_paid),
+            ErpNumber::money($row->balance),
+            $row->stop?->stop_date?->format('Y-m-d'),
+        ];
     }
 
     /**

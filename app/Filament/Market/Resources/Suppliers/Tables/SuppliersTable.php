@@ -42,6 +42,7 @@ class SuppliersTable
                     ->modalDescription('هل أنت متأكد من حذف هذا المورد؟')
                     ->hidden(fn (Supplier $record): bool => PurchaseInvoice::query()
                         ->where('supplier_id', $record->id)
+                        ->where('is_adjustment', false)
                         ->exists()
                         || SupplierPayment::query()
                             ->where('supplier_id', $record->id)

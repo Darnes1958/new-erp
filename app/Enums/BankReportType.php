@@ -12,6 +12,7 @@ enum BankReportType: string implements HasLabel
     case Late = 'motakra';
     case Collected = 'mohasla';
     case Uncollected = 'not_mohasla';
+    case StopMessages = 'stop_messages';
 
     public function getLabel(): ?string
     {
@@ -22,13 +23,14 @@ enum BankReportType: string implements HasLabel
             self::Late => 'المتأخرة',
             self::Collected => 'المحصلة',
             self::Uncollected => 'الغير محصلة',
+            self::StopMessages => 'رسائل الإيقاف',
         };
     }
 
     public function usesDateRange(): bool
     {
         return match ($this) {
-            self::Collected, self::Uncollected => true,
+            self::Collected, self::Uncollected, self::StopMessages => true,
             default => false,
         };
     }
@@ -78,6 +80,7 @@ enum BankReportType: string implements HasLabel
             self::Late => "تقرير بالعقود المتاخرة السداد حتي تاريخ : {$reportDate}",
             self::Collected => "تقرير بالأقساط المحصلة من تاريخ : {$dateFrom} إلي : {$dateTo}",
             self::Uncollected => "تقرير بالأقساط الغير محصلة من تاريخ : {$dateFrom} إلي : {$dateTo}",
+            self::StopMessages => "تقرير برسائل الإيقاف من تاريخ : {$dateFrom} إلي : {$dateTo}",
         };
     }
 
