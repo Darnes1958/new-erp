@@ -142,15 +142,9 @@ class SalesInvoice extends CompanyModel
         return null;
     }
 
-    public function isFullyPaidGeneralSale(): bool
-    {
-        return (int) $this->customer_id === self::GENERAL_CUSTOMER_ID
-            && (float) $this->balance <= 0;
-    }
-
     public function canCancelLinkedReceiptsWithInvoice(): bool
     {
-        return $this->isFullyPaidGeneralSale();
+        return (int) $this->customer_id === self::GENERAL_CUSTOMER_ID;
     }
 
     public function assertCanBeDeleted(): void

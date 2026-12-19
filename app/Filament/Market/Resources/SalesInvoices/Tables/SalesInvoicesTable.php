@@ -132,7 +132,7 @@ class SalesInvoicesTable
                     ->visible(fn (SalesInvoice $record): bool => Authz::can('الغاء مبيعات') && $record->canBeDeleted())
                     ->modalHeading('إلغاء فاتورة المبيعات')
                     ->modalDescription(fn (SalesInvoice $record): string => $record->canCancelLinkedReceiptsWithInvoice() && $record->hasLinkedReceipts()
-                        ? 'هذه فاتورة مبيعات عامة مسددة. سيتم إلغاء إيصال القبض المرتبط بها مع الفاتورة في نفس العملية.'
+                        ? 'هذه فاتورة مبيعات عامة. سيتم إلغاء إيصال القبض المرتبط بها مع الفاتورة في نفس العملية.'
                         : 'هل أنت متأكد من إلغاء هذه الفاتورة؟')
                     ->modalSubmitActionLabel('تأكيد الإلغاء')
                     ->before(function (SalesInvoice $record): void {
