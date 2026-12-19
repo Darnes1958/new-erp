@@ -12,7 +12,7 @@ class InsConvertCommand extends Command
         {legacy=BenTaher : Legacy INS connection name (unchanged, e.g. BenTaher)}
         {--target= : New ERP connection name (default: legacy name + configured suffix)}
         {--fresh : Clear target tables for the selected step(s) before converting}
-        {--only= : Comma-separated steps: inspect,register_company,company_settings,payment_methods,master,items,sales,installments,users,created_by}';
+        {--only= : Comma-separated steps: inspect,register_company,company_settings,payment_methods,master,items,sales,installments,users,created_by,finance}';
 
     protected $description = 'Convert legacy INS company database into new ERP schema (step by step)';
 

@@ -76,7 +76,7 @@ class InsConvertFullCommand extends Command
                 if ($fromUsers) {
                     $this->runPhase('Users and created_by', function () use ($legacy, $target): void {
                         $converter = new InsCompanyDataConverter($legacy, $target);
-                        $converter->convert(only: ['users', 'created_by']);
+                        $converter->convert(only: ['users', 'created_by', 'finance']);
                     });
                 } elseif (! $resumeFromInstallments) {
                     $this->runPhase('Register company', function () use ($legacy, $target): void {
@@ -94,6 +94,7 @@ class InsConvertFullCommand extends Command
                             'installments',
                             'users',
                             'created_by',
+                            'finance',
                         ]);
                     });
                 } else {
@@ -102,7 +103,7 @@ class InsConvertFullCommand extends Command
 
                     $this->runPhase('Installments (PHP resume)', function () use ($legacy, $target): void {
                         $converter = new InsCompanyDataConverter($legacy, $target);
-                        $converter->convert(only: ['installments', 'created_by']);
+                        $converter->convert(only: ['installments', 'created_by', 'finance']);
                     });
                 }
             }
@@ -213,6 +214,8 @@ class InsConvertFullCommand extends Command
             'contracts' => 'installment_contracts',
             'deductions' => 'installment_deductions',
             'batches' => 'deduction_batches',
+            'expenses' => 'expenses',
+            'salaries' => 'salary_transactions',
         ];
 
         foreach ($checks as $label => $table) {

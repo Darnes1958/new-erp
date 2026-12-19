@@ -3,6 +3,7 @@
 namespace App\Services\Market;
 
 use App\Enums\RentTransactionType;
+use App\Enums\SalaryTransactionType;
 use App\Models\Expense;
 use App\Models\InventoryCountLine;
 use App\Models\RentTransaction;
@@ -199,6 +200,10 @@ class ProfitReportService
         return SalaryTransaction::query()
             ->join('salary_profiles', 'salary_profiles.id', '=', 'salary_transactions.salary_profile_id')
             ->whereYear('salary_transactions.transaction_date', $year)
+            ->whereIn('salary_transactions.transaction_type', [
+                SalaryTransactionType::Salary->value,
+                SalaryTransactionType::Addition->value,
+            ])
             ->when(
                 filled($warehouseId),
                 fn ($query) => $query->where('salary_profiles.warehouse_id', $warehouseId),

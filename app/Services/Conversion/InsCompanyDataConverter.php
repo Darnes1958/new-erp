@@ -55,6 +55,7 @@ class InsCompanyDataConverter
             'installments' => fn () => $this->convertInstallments(),
             'users' => fn () => $this->convertUsers(),
             'created_by' => fn () => $this->backfillCreatedBy(),
+            'finance' => fn () => $this->convertFinance(),
         ];
     }
 
@@ -106,7 +107,7 @@ class InsCompanyDataConverter
      */
     protected function assertConnections(?array $only = null): void
     {
-        $targetSteps = ['payment_methods', 'master', 'items', 'sales', 'installments', 'created_by'];
+        $targetSteps = ['payment_methods', 'master', 'items', 'sales', 'installments', 'created_by', 'finance'];
         $needsTarget = $only === null
             || count(array_intersect($only, $targetSteps)) > 0;
 
@@ -154,6 +155,9 @@ class InsCompanyDataConverter
             'installments' => [
                 'installment_deduction_archives', 'installment_deductions',
                 'installment_contract_archives', 'installment_contracts',
+            ],
+            'finance' => [
+                'salary_transactions', 'salary_profiles', 'expenses', 'expense_types',
             ],
         ];
 
@@ -1296,6 +1300,7 @@ class InsCompanyDataConverter
             ->get(['id', 'email', 'empno']);
 
         $updated = 0;
+        $keepIds = [];
 
         foreach ($legacyUsers as $row) {
             $targetId = $this->resolveTargetUserId($targetCentral, (int) $row->id, $row->email);
@@ -1314,6 +1319,25 @@ class InsCompanyDataConverter
                 ]);
 
             $updated++;
+            $keepIds[] = $targetId;
+        }
+
+        $keepIds = array_values(array_unique($keepIds));
+
+        if ($keepIds !== []) {
+            $cleared = DB::connection($targetCentral)
+                ->table('users')
+                ->where('company', $this->target)
+                ->whereNotIn('id', $keepIds)
+                ->whereNotNull('empno')
+                ->update([
+                    'empno' => null,
+                    'updated_at' => now(),
+                ]);
+
+            if ($cleared > 0) {
+                $this->log("Cleared duplicate empno on {$cleared} other user(s) of [{$this->target}].");
+            }
         }
 
         $this->log("Backfilled empno on {$updated} central user(s) for SQL scripts.");
@@ -1533,6 +1557,393 @@ class InsCompanyDataConverter
         $this->log("  installment_contract_archives: {$updated}");
 
         return $updated;
+    }
+
+    protected function convertFinance(): void
+    {
+        $this->convertDefaultFinancialAccounts();
+
+        $expenseTypes = $this->importInsExpenseTypes();
+        $expenses = $this->importInsExpenses($expenseTypes);
+        $profiles = $this->importInsSalaryProfiles();
+        $transactions = $this->importInsSalaryTransactions($profiles);
+        $this->recalculateImportedSalaryBalances();
+
+        $this->log("Converted finance: {$expenseTypes['imported']} expense type(s), {$expenses} expense(s), {$profiles['imported']} salary profile(s), {$transactions} salary transaction(s).");
+    }
+
+    /**
+     * @return array{imported: int, map: array<int, int>}
+     */
+    protected function importInsExpenseTypes(): array
+    {
+        $map = [];
+        $imported = 0;
+
+        if (! $this->legacyHasTable('MasTypeDetails')) {
+            return ['imported' => 0, 'map' => []];
+        }
+
+        $parents = $this->legacyHasTable('MasTypes')
+            ? $this->legacyTableOrdered('MasTypes', 'MasTypeNo')->keyBy(fn ($row) => (int) $row->MasTypeNo)
+            : collect();
+
+        $existingByName = DB::connection($this->target)->table('expense_types')
+            ->get(['id', 'name'])
+            ->mapWithKeys(fn ($row) => [$this->normalizeFinanceName($row->name) => (int) $row->id]);
+
+        $usedNames = $existingByName->keys()->all();
+
+        foreach ($this->legacyTableOrdered('MasTypeDetails', 'DetailNo') as $detail) {
+            $detailId = (int) $detail->DetailNo;
+            $parent = $parents->get((int) ($detail->MasType ?? 0));
+            $name = $this->expenseTypeName($parent?->MasTypeName ?? null, $detail->DetailName ?? null, $detailId);
+            $normalized = $this->normalizeFinanceName($name);
+
+            $existingById = DB::connection($this->target)->table('expense_types')->where('id', $detailId)->first();
+
+            if ($existingById && $this->normalizeFinanceName($existingById->name) === $normalized) {
+                $map[$detailId] = $detailId;
+
+                continue;
+            }
+
+            if ($existingByName->has($normalized)) {
+                $map[$detailId] = (int) $existingByName->get($normalized);
+
+                continue;
+            }
+
+            if (in_array($normalized, $usedNames, true)) {
+                $name .= ' '.$detailId;
+                $normalized = $this->normalizeFinanceName($name);
+            }
+
+            $id = $this->freeOrNewId('expense_types', $detailId);
+            $this->insertFinanceRow('expense_types', $id, [
+                'name' => $name,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $map[$detailId] = $id;
+            $existingByName[$normalized] = $id;
+            $usedNames[] = $normalized;
+            $imported++;
+        }
+
+        return ['imported' => $imported, 'map' => $map];
+    }
+
+    /**
+     * @param  array{imported: int, map: array<int, int>}  $expenseTypes
+     */
+    protected function importInsExpenses(array $expenseTypes): int
+    {
+        if (! $this->legacyHasTable('Masrofat')) {
+            return 0;
+        }
+
+        $imported = 0;
+        $centers = $this->insCenterWarehouses();
+
+        foreach ($this->legacyTableOrdered('Masrofat', 'MasNo') as $row) {
+            $sourceId = (int) $row->MasNo;
+            $typeId = $expenseTypes['map'][(int) ($row->MasTypeDetail ?? 0)] ?? null;
+
+            if ($typeId === null) {
+                continue;
+            }
+
+            $amount = round((float) ($row->Val ?? 0), 3);
+            $date = $this->financeDate($row->MasDate ?? null);
+            $notes = $this->stringOrNull($row->Notes ?? null);
+
+            if ($this->expenseAlreadyImported($sourceId, $typeId, $date, $amount, $notes)) {
+                continue;
+            }
+
+            $id = $this->freeOrNewId('expenses', $sourceId);
+            $this->insertFinanceRow('expenses', $id, [
+                'expense_type_id' => $typeId,
+                'payment_method' => 1,
+                'bank_account_id' => null,
+                'cash_box_id' => 1,
+                'warehouse_id' => $centers[(int) ($row->MasCenter ?? 0)] ?? null,
+                'expense_date' => $date,
+                'amount' => $amount,
+                'notes' => $notes,
+                'created_by' => $this->resolveCreatedBy($row->emp ?? null),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $imported++;
+        }
+
+        return $imported;
+    }
+
+    /**
+     * @return array{imported: int, map: array<int, int>}
+     */
+    protected function importInsSalaryProfiles(): array
+    {
+        $map = [];
+        $imported = 0;
+
+        if (! $this->legacyHasTable('Salarys')) {
+            return ['imported' => 0, 'map' => []];
+        }
+
+        $existingByName = DB::connection($this->target)->table('salary_profiles')
+            ->get(['id', 'name'])
+            ->mapWithKeys(fn ($row) => [$this->normalizeFinanceName($row->name) => (int) $row->id]);
+        $centers = $this->insCenterWarehouses();
+
+        foreach ($this->legacyTableOrdered('Salarys', 'id') as $row) {
+            $sourceId = (int) $row->id;
+            $name = $this->stringOrNull($row->Name ?? null) ?? 'salary_'.$sourceId;
+            $normalized = $this->normalizeFinanceName($name);
+
+            if ($existingByName->has($normalized)) {
+                $map[$sourceId] = (int) $existingByName->get($normalized);
+
+                continue;
+            }
+
+            $id = $this->freeOrNewId('salary_profiles', $sourceId);
+            $this->insertFinanceRow('salary_profiles', $id, [
+                'name' => $name,
+                'salary_amount' => $row->Sal ?? 0,
+                'warehouse_id' => $centers[(int) ($row->MasCenter ?? 0)] ?? null,
+                'is_active' => (int) ($row->SalCase ?? 1) === 1,
+                'balance' => 0,
+                'created_at' => $row->created_at ?? now(),
+                'updated_at' => $row->updated_at ?? now(),
+            ]);
+
+            $map[$sourceId] = $id;
+            $existingByName[$normalized] = $id;
+            $imported++;
+        }
+
+        return ['imported' => $imported, 'map' => $map];
+    }
+
+    /**
+     * @param  array{imported: int, map: array<int, int>}  $profiles
+     */
+    protected function importInsSalaryTransactions(array $profiles): int
+    {
+        if (! $this->legacyHasTable('SalaryTrans')) {
+            return 0;
+        }
+
+        $typeNames = $this->legacyHasTable('SalTranType')
+            ? $this->legacyTableOrdered('SalTranType', 'id')->mapWithKeys(fn ($row) => [(int) $row->id => trim((string) $row->TypeName)])
+            : collect();
+
+        $imported = 0;
+
+        foreach ($this->legacyTableOrdered('SalaryTrans', 'id') as $row) {
+            $sourceId = (int) $row->id;
+            $profileId = $profiles['map'][(int) ($row->SalaryId ?? 0)] ?? null;
+
+            if ($profileId === null) {
+                continue;
+            }
+
+            $type = $this->salaryTransactionType((int) ($row->TranType ?? 0), $typeNames->get((int) ($row->TranType ?? 0)));
+            $amount = round((float) ($row->Val ?? 0), 3);
+            $date = $this->financeDate($row->TranDate ?? null);
+            $notes = $this->stringOrNull($row->Notes ?? null);
+            $period = $type === 'مرتب'
+                ? sprintf('%d/%02d', (int) ($row->Y ?? 0), (int) ($row->M ?? 0))
+                : '0';
+
+            if ($this->salaryTransactionAlreadyImported($sourceId, $profileId, $date, $type, $amount, $notes)) {
+                continue;
+            }
+
+            $id = $this->freeOrNewId('salary_transactions', $sourceId);
+            $this->insertFinanceRow('salary_transactions', $id, [
+                'salary_profile_id' => $profileId,
+                'transaction_date' => $date,
+                'transaction_type' => $type,
+                'amount' => $amount,
+                'period_month' => $period,
+                'bank_account_id' => null,
+                'cash_box_id' => null,
+                'notes' => $notes,
+                'created_by' => $this->resolveFallbackCreatedByUserId(),
+                'created_at' => $row->created_at ?? now(),
+                'updated_at' => $row->updated_at ?? now(),
+            ]);
+            $imported++;
+        }
+
+        return $imported;
+    }
+
+    protected function recalculateImportedSalaryBalances(): void
+    {
+        if (! Schema::connection($this->target)->hasTable('salary_profiles')) {
+            return;
+        }
+
+        $profiles = DB::connection($this->target)->table('salary_profiles')->pluck('id');
+
+        foreach ($profiles as $profileId) {
+            $posted = (float) DB::connection($this->target)->table('salary_transactions')
+                ->where('salary_profile_id', $profileId)
+                ->whereIn('transaction_type', ['مرتب', 'اضافة'])
+                ->sum('amount');
+            $withdrawn = (float) DB::connection($this->target)->table('salary_transactions')
+                ->where('salary_profile_id', $profileId)
+                ->whereIn('transaction_type', ['سحب', 'خصم'])
+                ->sum('amount');
+
+            DB::connection($this->target)->table('salary_profiles')->where('id', $profileId)->update([
+                'balance' => round($withdrawn - $posted, 3),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
+    /**
+     * @return array<int, int|null>
+     */
+    protected function insCenterWarehouses(): array
+    {
+        if (! $this->legacyHasTable('MasCenters')) {
+            return [];
+        }
+
+        $warehouseIds = DB::connection($this->target)->table('warehouses')->pluck('id')->flip();
+        $map = [];
+
+        foreach ($this->legacyTableOrdered('MasCenters', 'CenterNo') as $center) {
+            $who = (int) ($center->CenterWho ?? 0);
+            $whoId = (int) ($center->WhoID ?? 0);
+            $warehouseId = match ($who) {
+                2 => $whoId,
+                1 => $this->insHallWarehouseId($whoId),
+                default => null,
+            };
+
+            $map[(int) $center->CenterNo] = $warehouseId !== null && $warehouseIds->has($warehouseId)
+                ? $warehouseId
+                : null;
+        }
+
+        return $map;
+    }
+
+    protected function expenseTypeName(mixed $parent, mixed $detail, int $detailId): string
+    {
+        $parentName = $this->stringOrNull(is_string($parent) ? $parent : (filled($parent) ? (string) $parent : null));
+        $detailName = $this->stringOrNull(is_string($detail) ? $detail : (filled($detail) ? (string) $detail : null));
+
+        if ($parentName && $detailName && $this->normalizeFinanceName($parentName) !== $this->normalizeFinanceName($detailName)) {
+            return $parentName.' - '.$detailName;
+        }
+
+        return $detailName ?? $parentName ?? 'مصروف '.$detailId;
+    }
+
+    protected function salaryTransactionType(int $typeId, mixed $typeName): string
+    {
+        $name = is_string($typeName) ? trim($typeName) : '';
+
+        return match (true) {
+            $name === 'مرتب' || $typeId === 1 => 'مرتب',
+            $name === 'سحب' || $typeId === 2 => 'سحب',
+            $name === 'اضافة' || $name === 'إضافة' || $typeId === 3 => 'اضافة',
+            $name === 'خصم' || $typeId === 4 => 'خصم',
+            default => 'مرتب',
+        };
+    }
+
+    protected function expenseAlreadyImported(int $sourceId, int $typeId, string $date, float $amount, ?string $notes): bool
+    {
+        $byId = DB::connection($this->target)->table('expenses')->where('id', $sourceId)->first();
+
+        if ($byId && substr((string) $byId->expense_date, 0, 10) === $date && round((float) $byId->amount, 3) === $amount) {
+            return true;
+        }
+
+        return DB::connection($this->target)->table('expenses')
+            ->where('expense_type_id', $typeId)
+            ->where('expense_date', $date)
+            ->where('amount', $amount)
+            ->where(function ($query) use ($notes): void {
+                if ($notes === null) {
+                    $query->whereNull('notes');
+                } else {
+                    $query->where('notes', $notes);
+                }
+            })
+            ->exists();
+    }
+
+    protected function salaryTransactionAlreadyImported(int $sourceId, int $profileId, string $date, string $type, float $amount, ?string $notes): bool
+    {
+        $byId = DB::connection($this->target)->table('salary_transactions')->where('id', $sourceId)->first();
+
+        if ($byId
+            && (int) $byId->salary_profile_id === $profileId
+            && substr((string) $byId->transaction_date, 0, 10) === $date
+            && (string) $byId->transaction_type === $type
+            && round((float) $byId->amount, 3) === $amount) {
+            return true;
+        }
+
+        return DB::connection($this->target)->table('salary_transactions')
+            ->where('salary_profile_id', $profileId)
+            ->where('transaction_date', $date)
+            ->where('transaction_type', $type)
+            ->where('amount', $amount)
+            ->where(function ($query) use ($notes): void {
+                if ($notes === null) {
+                    $query->whereNull('notes');
+                } else {
+                    $query->where('notes', $notes);
+                }
+            })
+            ->exists();
+    }
+
+    protected function freeOrNewId(string $table, int $preferredId): int
+    {
+        $taken = DB::connection($this->target)->table($table)->where('id', $preferredId)->exists();
+
+        if (! $taken) {
+            return $preferredId;
+        }
+
+        return ((int) DB::connection($this->target)->table($table)->max('id')) + 1;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    protected function insertFinanceRow(string $table, int $id, array $payload): void
+    {
+        $this->insertWithIdentity($table, [array_merge(['id' => $id], $payload)]);
+    }
+
+    protected function financeDate(mixed $value): string
+    {
+        $date = substr((string) $value, 0, 10);
+
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1 ? $date : now()->toDateString();
+    }
+
+    protected function normalizeFinanceName(mixed $value): string
+    {
+        $name = trim(preg_replace('/\s+/u', ' ', (string) $value) ?? '');
+
+        return mb_strtolower($name);
     }
 
     protected function findLegacyCompanyRegistryRow(string $legacyName): ?object
