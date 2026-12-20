@@ -9,6 +9,8 @@ use App\Enums\InstallmentDeductionType;
 use App\Enums\InstallmentRecordStatus;
 use App\Models\DeductionBatch;
 use App\Models\DeductionBatchLine;
+use App\Models\DeductionImportDateRange;
+use App\Models\DeductionImportStagingLine;
 use App\Models\InstallmentCancelledContract;
 use App\Models\InstallmentContract;
 use App\Models\InstallmentContractArchive;
@@ -627,6 +629,16 @@ class DeductionBatchService
 
         DB::connection($batch->getConnectionName())->transaction(function () use ($batch): void {
             $batchId = (int) $batch->id;
+            $connection = $batch->getConnectionName();
+
+            DeductionImportStagingLine::on($connection)
+                ->where('deduction_batch_id', $batchId)
+                ->delete();
+
+            DeductionImportDateRange::on($connection)
+                ->where('deduction_batch_id', $batchId)
+                ->delete();
+
             $batch->lines()->delete();
             $batch->delete();
 
