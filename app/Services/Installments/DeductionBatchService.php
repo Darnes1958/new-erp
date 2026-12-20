@@ -325,7 +325,12 @@ class DeductionBatchService
             if (isset($messages['installment_contract_id'])) {
                 $active = $this->activeContractsForAccount($batch, $accountNumber);
                 $matched = $active->first(
-                    fn (Model $contract): bool => abs((float) $contract->installment_amount - $amount) < 0.001,
+                    fn (Model $contract): bool => \App\Support\DeductionImportAmountAdjustment::matchesContractAmount(
+                        (float) $contract->installment_amount,
+                        $amount,
+                        $batch->getConnectionName(),
+                        (int) $batch->payroll_bank_id,
+                    ),
                 ) ?? $active->first();
 
                 if ($matched) {

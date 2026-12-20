@@ -1,8 +1,8 @@
 <div style="direction: rtl; text-align: right; line-height: 1.7; font-size: 0.95rem;">
     <p style="margin-bottom: 0.75rem; font-weight: 600; color: rgb(21 128 61);">
         أنت بصدد <strong>ترحيل الحافظة رقم {{ $batch->id }}</strong>
-        @if(filled($batch->branchDisplayName()))
-            — {{ $batch->branchDisplayName() }}
+        @if(filled($batch->bankDisplayName()))
+            — {{ $batch->bankDisplayName() }}
         @endif
     </p>
 
