@@ -17,7 +17,7 @@ use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class CustomerBalancesExport implements FromCollection, WithHeadings, WithMapping, WithEvents
+class CustomerBalancesExport implements FromCollection, WithEvents, WithHeadings, WithMapping
 {
     use RtlInstallmentSheet;
 
@@ -27,6 +27,8 @@ class CustomerBalancesExport implements FromCollection, WithHeadings, WithMappin
 
     /** @var array<int, string> */
     protected array $customerTypeNames = [];
+
+    protected int $sequence = 0;
 
     /**
      * @param  Collection<int, object>  $rows
@@ -53,7 +55,10 @@ class CustomerBalancesExport implements FromCollection, WithHeadings, WithMappin
 
     public function map($row): array
     {
+        $this->sequence++;
+
         return [
+            $this->sequence,
             Utf8Text::clean($this->customerTypeNames[(int) $row->customer_id] ?? '—'),
             Utf8Text::clean($row->name),
             (float) $row->mden,
@@ -72,7 +77,7 @@ class CustomerBalancesExport implements FromCollection, WithHeadings, WithMappin
             [''],
             [''],
             [''],
-            ['التصنيف', 'الاسم', 'مدين', 'دائن', 'الرصيد'],
+            ['ت', 'التصنيف', 'الاسم', 'مدين', 'دائن', 'الرصيد'],
         ];
     }
 
@@ -80,13 +85,14 @@ class CustomerBalancesExport implements FromCollection, WithHeadings, WithMappin
     {
         $rtlEvents = $this->rtlSheetEvents(
             headerRow: self::HEADER_ROW,
-            columnCount: 5,
+            columnCount: 6,
             columnWidths: [
-                'A' => 14,
-                'B' => 50,
-                'C' => 14,
+                'A' => 8,
+                'B' => 14,
+                'C' => 50,
                 'D' => 14,
                 'E' => 14,
+                'F' => 14,
             ],
             rightAlignedRows: [2],
             centeredInfoRows: [5],
@@ -105,19 +111,20 @@ class CustomerBalancesExport implements FromCollection, WithHeadings, WithMappin
                     ->setVertical(Alignment::VERTICAL_CENTER);
                 $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(16);
 
-                $sheet->mergeCells('D1:E1');
-                $sheet->setCellValue('D1', 'تاريخ الطباعة : '.now()->toDateString());
-                $sheet->getStyle('D1:E1')->getAlignment()
+                $sheet->mergeCells('E1:F1');
+                $sheet->setCellValue('E1', 'تاريخ الطباعة : '.now()->toDateString());
+                $sheet->getStyle('E1:F1')->getAlignment()
                     ->setHorizontal(Alignment::HORIZONTAL_LEFT)
                     ->setVertical(Alignment::VERTICAL_CENTER);
-                $sheet->getStyle('D1')->getFont()->setSize(11);
+                $sheet->getStyle('E1')->getFont()->setSize(11);
 
                 $sheet->getStyle('A2')->getFont()->setSize(13);
 
-                $sheet->mergeCells('A5:E5');
+                $sheet->mergeCells('A5:F5');
                 $sheet->setCellValue('A5', $this->reportTitle);
 
                 $rowIndex = self::DATA_START_ROW;
+                $this->sequence = 0;
 
                 foreach ($this->rows as $entry) {
                     $sheet->fromArray($this->map($entry), null, "A{$rowIndex}");
@@ -127,11 +134,11 @@ class CustomerBalancesExport implements FromCollection, WithHeadings, WithMappin
                 $dataEndRow = $rowIndex - 1;
 
                 if ($dataEndRow >= self::DATA_START_ROW) {
-                    $sheet->getStyle('A'.self::DATA_START_ROW.":A{$dataEndRow}")
+                    $sheet->getStyle('A'.self::DATA_START_ROW.":B{$dataEndRow}")
                         ->getAlignment()
                         ->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-                    foreach (['C', 'D', 'E'] as $column) {
+                    foreach (['D', 'E', 'F'] as $column) {
                         $sheet->getStyle("{$column}".self::DATA_START_ROW.":{$column}{$dataEndRow}")
                             ->getNumberFormat()
                             ->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
@@ -142,21 +149,21 @@ class CustomerBalancesExport implements FromCollection, WithHeadings, WithMappin
                 }
 
                 $totalRow = max(self::DATA_START_ROW, $dataEndRow + 1);
-                $sheet->setCellValue("B{$totalRow}", 'الإجمالـــــــــي');
-                $sheet->setCellValue("C{$totalRow}", (float) $this->summary['debit']);
-                $sheet->setCellValue("D{$totalRow}", (float) $this->summary['credit']);
-                $sheet->setCellValue("E{$totalRow}", (float) $this->summary['balance']);
+                $sheet->setCellValue("C{$totalRow}", 'الإجمالـــــــــي');
+                $sheet->setCellValue("D{$totalRow}", (float) $this->summary['debit']);
+                $sheet->setCellValue("E{$totalRow}", (float) $this->summary['credit']);
+                $sheet->setCellValue("F{$totalRow}", (float) $this->summary['balance']);
 
-                $sheet->getStyle("A{$totalRow}:E{$totalRow}")
+                $sheet->getStyle("A{$totalRow}:F{$totalRow}")
                     ->getFont()
                     ->setBold(true);
-                $sheet->getStyle("A{$totalRow}:E{$totalRow}")
+                $sheet->getStyle("A{$totalRow}:F{$totalRow}")
                     ->getFill()
                     ->setFillType(Fill::FILL_SOLID)
                     ->getStartColor()
                     ->setARGB('FF9DC1D3');
 
-                foreach (['C', 'D', 'E'] as $column) {
+                foreach (['D', 'E', 'F'] as $column) {
                     $sheet->getStyle("{$column}{$totalRow}")
                         ->getNumberFormat()
                         ->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);

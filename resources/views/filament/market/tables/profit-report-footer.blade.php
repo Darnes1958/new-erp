@@ -1,5 +1,5 @@
 @php
-    $totalColumns = ['rebh', 'masr', 'sal', 'rent', 'ksm', 'safi'];
+    $totalColumns = ['rebh', 'rebh_cash', 'rebh_installment', 'masr', 'sal', 'rent', 'ksm', 'safi'];
     $recordCollection = collect($records);
 @endphp
 

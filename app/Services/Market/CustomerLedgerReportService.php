@@ -9,6 +9,7 @@ use App\Models\CustomerLedgerEntry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class CustomerLedgerReportService
 {
@@ -170,12 +171,17 @@ SQL;
             ->orderBy('customer_ledger_entries.idd');
     }
 
-    public function balancesQuery(?string $dateFrom, ?string $dateTo, bool $includeZero = false): Builder
-    {
+    public function balancesQuery(
+        ?string $dateFrom,
+        ?string $dateTo,
+        bool $includeZero = false,
+        bool $includeInstallmentDebtors = false,
+    ): Builder {
         return CustomerLedgerEntry::query()
             ->selectRaw('customer_id, MAX(customer_name) AS name, SUM(mden) AS mden, SUM(daen) AS daen, SUM(mden - daen) AS raseed')
             ->when(filled($dateFrom), fn (Builder $query): Builder => $query->whereDate('rep_date', '>=', $dateFrom))
             ->when(filled($dateTo), fn (Builder $query): Builder => $query->whereDate('rep_date', '<=', $dateTo))
+            ->when(! $includeInstallmentDebtors, fn (Builder $query): Builder => $this->excludeInstallmentCustomers($query))
             ->groupBy('customer_id')
             ->when(! $includeZero, fn (Builder $query): Builder => $query->havingRaw('ABS(SUM(mden - daen)) >= 0.001'));
     }
@@ -183,11 +189,15 @@ SQL;
     /**
      * @return array{debit: float, credit: float, balance: float}
      */
-    public function balancesSummary(?string $dateFrom, ?string $dateTo): array
-    {
+    public function balancesSummary(
+        ?string $dateFrom,
+        ?string $dateTo,
+        bool $includeInstallmentDebtors = false,
+    ): array {
         $row = CustomerLedgerEntry::query()
             ->when(filled($dateFrom), fn (Builder $query): Builder => $query->whereDate('rep_date', '>=', $dateFrom))
             ->when(filled($dateTo), fn (Builder $query): Builder => $query->whereDate('rep_date', '<=', $dateTo))
+            ->when(! $includeInstallmentDebtors, fn (Builder $query): Builder => $this->excludeInstallmentCustomers($query))
             ->selectRaw('COALESCE(SUM(mden), 0) AS debit, COALESCE(SUM(daen), 0) AS credit, COALESCE(SUM(mden - daen), 0) AS balance')
             ->first();
 
@@ -232,6 +242,37 @@ SQL;
             includeReturnedAmountInSalesInvoice: true,
             bindCustomer: true,
         );
+    }
+
+    protected function excludeInstallmentCustomers(Builder $query): Builder
+    {
+        $connection = $this->connectionName();
+        $installmentPaymentMethodId = (int) config('erp.payment_method_codes.installment');
+
+        $query->whereNotExists(function ($sub) use ($installmentPaymentMethodId): void {
+            $sub->selectRaw('1')
+                ->from('sales_invoices')
+                ->whereColumn('sales_invoices.customer_id', 'customer_ledger_entries.customer_id')
+                ->where('sales_invoices.payment_method_id', $installmentPaymentMethodId);
+        });
+
+        foreach ([
+            'installment_contracts',
+            'installment_contract_archives',
+            'installment_cancelled_contracts',
+        ] as $table) {
+            if (! Schema::connection($connection)->hasTable($table)) {
+                continue;
+            }
+
+            $query->whereNotExists(function ($sub) use ($table): void {
+                $sub->selectRaw('1')
+                    ->from($table)
+                    ->whereColumn($table.'.customer_id', 'customer_ledger_entries.customer_id');
+            });
+        }
+
+        return $query;
     }
 
     protected function connectionName(): string

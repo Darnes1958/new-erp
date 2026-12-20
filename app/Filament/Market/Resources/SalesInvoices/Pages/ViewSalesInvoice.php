@@ -3,7 +3,6 @@
 namespace App\Filament\Market\Resources\SalesInvoices\Pages;
 
 use App\Filament\Market\Resources\SalesInvoices\SalesInvoiceResource;
-use App\Filament\Market\Resources\SalesInvoices\Pages\EditSell;
 use App\Filament\Market\Support\SalesInvoiceDispatchPrintAction;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ViewRecord;
@@ -11,6 +10,18 @@ use Filament\Resources\Pages\ViewRecord;
 class ViewSalesInvoice extends ViewRecord
 {
     protected static string $resource = SalesInvoiceResource::class;
+
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        $this->record->loadMissing([
+            'customer',
+            'paymentMethod',
+            'warehouse',
+            'lines.item',
+        ]);
+    }
 
     protected function getHeaderActions(): array
     {

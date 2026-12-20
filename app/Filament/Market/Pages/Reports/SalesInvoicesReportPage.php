@@ -14,6 +14,7 @@ use App\Models\Warehouse;
 use App\Services\Excel\MarketExcelService;
 use App\Services\Market\SalesInvoicesReportService;
 use App\Services\Pdf\InvoiceListPdfService;
+use App\Support\Authz;
 use App\Support\PdfDownload;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -37,6 +38,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Url;
 
@@ -69,7 +71,7 @@ class SalesInvoicesReportPage extends Page implements HasActions, HasForms, HasT
     {
         $user = Auth::user();
 
-        return \App\Support\Authz::can('تقارير مبيعات', 'ادخال مبيعات');
+        return Authz::can('تقارير مبيعات', 'ادخال مبيعات');
     }
 
     public static function canAccess(): bool
@@ -172,7 +174,8 @@ class SalesInvoicesReportPage extends Page implements HasActions, HasForms, HasT
                 TextColumn::make('invoice_date')
                     ->label('التاريخ')
                     ->date('Y-m-d')
-                    ->sortable(),
+                    ->sortable()
+                    ->searchable(),
                 TextColumn::make('lines_subtotal')
                     ->label('اجمالي الفاتورة')
                     ->numeric(3)
@@ -304,9 +307,9 @@ class SalesInvoicesReportPage extends Page implements HasActions, HasForms, HasT
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, SalesInvoice>|null
+     * @return Collection<int, SalesInvoice>|null
      */
-    protected function exportRows(): ?\Illuminate\Support\Collection
+    protected function exportRows(): ?Collection
     {
         $rows = $this->getTableQueryForExport()->get();
 

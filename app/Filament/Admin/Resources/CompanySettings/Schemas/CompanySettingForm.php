@@ -63,22 +63,19 @@ class CompanySettingForm
                     ->numeric()
                     ->minValue(0)
                     ->maxValue(32)
-                    ->default(FilamentSidebarStyle::DEFAULT_GROUP_GAP_PX)
-                    ->required(),
+                    ->default(FilamentSidebarStyle::DEFAULT_GROUP_GAP_PX),
                 TextInput::make('sidebar_item_gap_px')
                     ->label('المسافة بين عناصر القائمة (px)')
                     ->numeric()
                     ->minValue(0)
                     ->maxValue(16)
-                    ->default(FilamentSidebarStyle::DEFAULT_ITEM_GAP_PX)
-                    ->required(),
+                    ->default(FilamentSidebarStyle::DEFAULT_ITEM_GAP_PX),
                 TextInput::make('sidebar_item_padding_y_px')
                     ->label('ارتفاع عنصر القائمة (px)')
                     ->numeric()
                     ->minValue(2)
                     ->maxValue(16)
-                    ->default(FilamentSidebarStyle::DEFAULT_ITEM_PADDING_Y_PX)
-                    ->required(),
+                    ->default(FilamentSidebarStyle::DEFAULT_ITEM_PADDING_Y_PX),
             ])->columns(3),
             Section::make('الجداول')->schema([
                 TextInput::make('table_cell_padding_y_px')
@@ -86,15 +83,13 @@ class CompanySettingForm
                     ->numeric()
                     ->minValue(1)
                     ->maxValue(16)
-                    ->default(FilamentSidebarStyle::DEFAULT_TABLE_CELL_PADDING_Y_PX)
-                    ->required(),
+                    ->default(FilamentSidebarStyle::DEFAULT_TABLE_CELL_PADDING_Y_PX),
                 TextInput::make('table_header_padding_y_px')
                     ->label('ارتفاع رأس الجدول (px)')
                     ->numeric()
                     ->minValue(1)
                     ->maxValue(20)
-                    ->default(FilamentSidebarStyle::DEFAULT_TABLE_HEADER_PADDING_Y_PX)
-                    ->required(),
+                    ->default(FilamentSidebarStyle::DEFAULT_TABLE_HEADER_PADDING_Y_PX),
                 TextInput::make('table_font_size_px')
                     ->label('حجم خط السطر (px)')
                     ->numeric()

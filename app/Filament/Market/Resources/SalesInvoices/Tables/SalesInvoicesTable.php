@@ -5,6 +5,7 @@ namespace App\Filament\Market\Resources\SalesInvoices\Tables;
 use App\Filament\Market\Resources\SalesInvoices\Pages\EditSell;
 use App\Filament\Market\Resources\SalesInvoices\Pages\SalesReturnEntry;
 use App\Filament\Market\Support\SalesInvoiceDispatchPrintAction;
+use App\Filament\Market\Support\SalesInvoiceFieldEditActions;
 use App\Filament\Market\Support\SalesInvoicePurchaseDetailsAction;
 use App\Filament\Market\Support\SalesInvoiceViewModalAction;
 use App\Models\SalesInvoice;
@@ -26,7 +27,13 @@ class SalesInvoicesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(false)
+            ->recordAction(null)
             ->columns([
+                TextColumn::make('warehouse.name')
+                    ->label('نقطة البيع')
+                    ->sortable()
+                    ->searchable(),
                 TextColumn::make('id')
                     ->label('الرقم')
                     ->sortable()
@@ -34,19 +41,36 @@ class SalesInvoicesTable
                 TextColumn::make('customer.name')
                     ->label('الزبون')
                     ->sortable()
-                    ->searchable(),
+                    ->searchable()
+                    ->color(fn (): ?string => Authz::can('تعديل مبيعات') ? 'info' : null)
+                    ->tooltip(fn (): ?string => Authz::can('تعديل مبيعات') ? 'تعديل الزبون' : null)
+                    ->action(SalesInvoiceFieldEditActions::customer()),
                 TextColumn::make('invoice_date')
                     ->label('التاريخ')
                     ->date('Y-m-d')
+                    ->sortable()
+                    ->searchable()
+                    ->color(fn (): ?string => Authz::can('تعديل مبيعات') ? 'info' : null)
+                    ->tooltip(fn (): ?string => Authz::can('تعديل مبيعات') ? 'تعديل التاريخ' : null)
+                    ->action(SalesInvoiceFieldEditActions::invoiceDate()),
+                TextColumn::make('lines_subtotal')
+                    ->label('إجمالي البنود')
+                    ->numeric(3)
                     ->sortable(),
                 TextColumn::make('extra_cost')
-                    ->label('التكاليف الإضافية')
+                    ->label('تكاليف إضافية')
                     ->numeric(3)
-                    ->sortable(),
+                    ->sortable()
+                    ->color(fn (): ?string => Authz::can('تعديل مبيعات') ? 'info' : null)
+                    ->tooltip(fn (): ?string => Authz::can('تعديل مبيعات') ? 'تعديل التكاليف الإضافية' : null)
+                    ->action(SalesInvoiceFieldEditActions::extraCost()),
                 TextColumn::make('discount')
-                    ->label('الخصم')
+                    ->label('خصم')
                     ->numeric(3)
-                    ->sortable(),
+                    ->sortable()
+                    ->color(fn (): ?string => Authz::can('تعديل مبيعات') ? 'info' : null)
+                    ->tooltip(fn (): ?string => Authz::can('تعديل مبيعات') ? 'تعديل الخصم' : null)
+                    ->action(SalesInvoiceFieldEditActions::discount()),
                 TextColumn::make('grand_total')
                     ->label('الإجمالي')
                     ->numeric(3)
@@ -55,11 +79,8 @@ class SalesInvoicesTable
                     ->label('المدفوع')
                     ->numeric(3),
                 TextColumn::make('balance')
-                    ->label('الباقي')
+                    ->label('المتبقي')
                     ->numeric(3),
-                TextColumn::make('warehouse.name')
-                    ->label('المخزن')
-                    ->toggleable(),
                 TextColumn::make('notes')
                     ->label('ملاحظات')
                     ->limit(40)
@@ -75,7 +96,7 @@ class SalesInvoicesTable
                     ->searchable()
                     ->preload(),
                 SelectFilter::make('warehouse_id')
-                    ->label('المخزن')
+                    ->label('نقطة البيع')
                     ->relationship('warehouse', 'name'),
                 TernaryFilter::make('is_retail')
                     ->label('بيع قطاعي')

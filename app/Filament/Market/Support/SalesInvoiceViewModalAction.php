@@ -2,9 +2,11 @@
 
 namespace App\Filament\Market\Support;
 
+use App\Filament\Market\Resources\SalesInvoices\Pages\EditSell;
 use App\Filament\Market\Resources\SalesInvoices\Schemas\SalesInvoiceInfolist;
 use App\Models\CustomerLedgerEntry;
 use App\Models\SalesInvoice;
+use App\Support\Authz;
 use Filament\Actions\Action;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
@@ -20,8 +22,8 @@ final class SalesInvoiceViewModalAction
             ->iconButton()
             ->color('gray')
             ->tooltip('عرض')
-            ->modalHeading(fn (Model $record): string => 'فاتورة بيع رقم '.static::invoiceId($record))
-            ->modalWidth(Width::SevenExtraLarge)
+            ->modalHeading(fn (Model $record): string => 'فاتورة بيع رقم '.self::invoiceId($record))
+            ->modalWidth(Width::Screen)
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('إغلاق')
             ->disabledSchema()
@@ -30,7 +32,36 @@ final class SalesInvoiceViewModalAction
                 $invoice = static::invoice($record);
 
                 $schema?->record($invoice)->model($invoice)->fill();
-            });
+            })
+            ->extraModalFooterActions(fn (Model $record): array => self::footerActions($record));
+    }
+
+    /**
+     * @return array<int, Action>
+     */
+    protected static function footerActions(Model $record): array
+    {
+        $invoiceId = self::invoiceId($record);
+
+        return [
+            Action::make('edit_sell')
+                ->label('تعديل')
+                ->icon('heroicon-m-pencil')
+                ->color('info')
+                ->visible(fn (): bool => Authz::can('تعديل مبيعات'))
+                ->url(fn (): string => EditSell::getUrl(['record' => $invoiceId])),
+            Action::make('print')
+                ->label('طباعة')
+                ->icon('heroicon-o-printer')
+                ->url(fn (): string => route('pdf.sales-invoice', ['salesInvoice' => $invoiceId]))
+                ->openUrlInNewTab(),
+            Action::make('printDispatch')
+                ->label('إذن صرف')
+                ->icon('heroicon-o-archive-box')
+                ->color('warning')
+                ->url(fn (): string => route('pdf.sales-dispatch-note', ['salesInvoice' => $invoiceId]))
+                ->openUrlInNewTab(),
+        ];
     }
 
     protected static function invoice(Model $record): ?SalesInvoice
@@ -41,7 +72,7 @@ final class SalesInvoiceViewModalAction
 
         return SalesInvoice::query()
             ->with(['customer', 'paymentMethod', 'warehouse', 'lines.item'])
-            ->find(static::invoiceId($record));
+            ->find(self::invoiceId($record));
     }
 
     protected static function invoiceId(Model $record): int|string

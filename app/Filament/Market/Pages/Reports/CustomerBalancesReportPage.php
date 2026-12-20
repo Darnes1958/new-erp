@@ -8,6 +8,7 @@ use App\Filament\Market\Support\MarketNavigationGroup;
 use App\Services\Excel\MarketExcelService;
 use App\Services\Market\CustomerLedgerReportService;
 use App\Services\Pdf\CustomerLedgerPdfService;
+use App\Support\Authz;
 use App\Support\PdfDownload;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -57,11 +58,13 @@ class CustomerBalancesReportPage extends Page implements HasActions, HasForms, H
 
     public bool $includeZero = false;
 
+    public bool $includeInstallmentDebtors = false;
+
     public static function shouldRegisterNavigation(): bool
     {
         $user = Auth::user();
 
-        return \App\Support\Authz::can('تقارير زبائن', 'تقرير الزبائن');
+        return Authz::can('تقارير زبائن', 'تقرير الزبائن');
     }
 
     public static function canAccess(): bool
@@ -78,6 +81,7 @@ class CustomerBalancesReportPage extends Page implements HasActions, HasForms, H
             'dateFrom' => $this->dateFrom,
             'dateTo' => $this->dateTo,
             'includeZero' => $this->includeZero,
+            'includeInstallmentDebtors' => $this->includeInstallmentDebtors,
         ]);
     }
 
@@ -110,6 +114,14 @@ class CustomerBalancesReportPage extends Page implements HasActions, HasForms, H
                                 $this->includeZero = (bool) $state;
                                 $this->resetTable();
                             }),
+                        Checkbox::make('includeInstallmentDebtors')
+                            ->columnSpan(2)
+                            ->label('إظهار المدينون بالتقسيط')
+                            ->live()
+                            ->afterStateUpdated(function (?bool $state): void {
+                                $this->includeInstallmentDebtors = (bool) $state;
+                                $this->resetTable();
+                            }),
                         Actions::make([
                             InstallmentListPrintActions::compactPrint('print', fn () => $this->downloadPdf()),
                             InstallmentListPrintActions::compactExcel('exportExcel', fn () => $this->downloadExcel()),
@@ -117,7 +129,7 @@ class CustomerBalancesReportPage extends Page implements HasActions, HasForms, H
                             ->columnSpan(2)
                             ->extraAttributes(['class' => 'market-compact-exports']),
                     ])
-                    ->columns(8),
+                    ->columns(10),
             ]);
     }
 
@@ -136,6 +148,11 @@ class CustomerBalancesReportPage extends Page implements HasActions, HasForms, H
         $this->resetTable();
     }
 
+    public function updatedIncludeInstallmentDebtors(): void
+    {
+        $this->resetTable();
+    }
+
     public function getTableRecordKey(Model|array $record): string
     {
         return (string) $record->customer_id;
@@ -146,6 +163,9 @@ class CustomerBalancesReportPage extends Page implements HasActions, HasForms, H
         return $table
             ->query(fn (): Builder => $this->buildReportQuery())
             ->columns([
+                TextColumn::make('sequence')
+                    ->label('ت')
+                    ->rowIndex(),
                 TextColumn::make('customer_id')
                     ->label('الرقم الألي')
                     ->sortable()
@@ -179,6 +199,7 @@ class CustomerBalancesReportPage extends Page implements HasActions, HasForms, H
             $this->dateFrom,
             $this->dateTo,
             $this->includeZero,
+            $this->includeInstallmentDebtors,
         );
     }
 
@@ -201,7 +222,7 @@ class CustomerBalancesReportPage extends Page implements HasActions, HasForms, H
         }
 
         $service = app(CustomerLedgerReportService::class);
-        $summary = $service->balancesSummary($this->dateFrom, $this->dateTo);
+        $summary = $service->balancesSummary($this->dateFrom, $this->dateTo, $this->includeInstallmentDebtors);
         $title = 'أرصدة الزبائن من تاريخ '.$this->dateFrom.' إلي تاريخ '.$this->dateTo;
 
         return app(MarketExcelService::class)->customerBalances(
@@ -220,7 +241,7 @@ class CustomerBalancesReportPage extends Page implements HasActions, HasForms, H
         }
 
         $service = app(CustomerLedgerReportService::class);
-        $summary = $service->balancesSummary($this->dateFrom, $this->dateTo);
+        $summary = $service->balancesSummary($this->dateFrom, $this->dateTo, $this->includeInstallmentDebtors);
         $title = 'أرصدة الزبائن من تاريخ '.$this->dateFrom.' إلي تاريخ '.$this->dateTo;
 
         return PdfDownload::streamed(

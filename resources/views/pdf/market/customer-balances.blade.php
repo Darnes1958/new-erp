@@ -8,6 +8,7 @@
     <table>
         <thead>
         <tr>
+            <th style="width: 8%;">ت</th>
             <th style="width: 16%;">التصنيف</th>
             <th>الاسم</th>
             <th style="width: 14%;">مدين</th>
@@ -18,6 +19,7 @@
         <tbody>
         @foreach ($rows as $row)
             <tr>
+                <td style="text-align: center;">{{ $loop->iteration }}</td>
                 <td style="text-align: center;">{{ \App\Support\Utf8Text::clean($row->customer_type_name ?? '—') }}</td>
                 <td>{{ \App\Support\Utf8Text::clean($row->name) }}</td>
                 <td style="text-align: center;">{{ \App\Support\ErpNumber::money($row->mden) }}</td>
@@ -26,7 +28,7 @@
             </tr>
         @endforeach
         <tr style="font-weight: bold;">
-            <td colspan="2" style="text-align: center;">الإجمالي</td>
+            <td colspan="3" style="text-align: center;">الإجمالي</td>
             <td style="text-align: center;">{{ \App\Support\ErpNumber::money($summary['debit']) }}</td>
             <td style="text-align: center;">{{ \App\Support\ErpNumber::money($summary['credit']) }}</td>
             <td style="text-align: center;">{!! \App\Support\ErpNumber::moneySignedHtml($summary['balance']) !!}</td>

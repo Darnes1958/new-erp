@@ -83,6 +83,8 @@ class ProfitReportService
      *     month: int,
      *     month_name: string,
      *     rebh: float,
+     *     rebh_cash: float,
+     *     rebh_installment: float,
      *     masr: float,
      *     sal: float,
      *     rent: float,
@@ -92,7 +94,7 @@ class ProfitReportService
      */
     public function monthlySummary(int $year, ?int $warehouseId = null): Collection
     {
-        /** @var array<int, array{month: int, month_name: string, rebh: float, masr: float, sal: float, rent: float, ksm: float, safi: float}> $rows */
+        /** @var array<int, array{month: int, month_name: string, rebh: float, rebh_cash: float, rebh_installment: float, masr: float, sal: float, rent: float, ksm: float, safi: float}> $rows */
         $rows = [];
 
         for ($month = 1; $month <= 12; $month++) {
@@ -100,6 +102,8 @@ class ProfitReportService
                 'month' => $month,
                 'month_name' => $this->monthName($month),
                 'rebh' => 0.0,
+                'rebh_cash' => 0.0,
+                'rebh_installment' => 0.0,
                 'masr' => 0.0,
                 'sal' => 0.0,
                 'rent' => 0.0,
@@ -110,6 +114,14 @@ class ProfitReportService
 
         foreach ($this->profitByMonth($year, $warehouseId) as $month => $amount) {
             $rows[$month]['rebh'] = round((float) $amount, 3);
+        }
+
+        foreach ($this->profitByMonth($year, $warehouseId, installment: false) as $month => $amount) {
+            $rows[$month]['rebh_cash'] = round((float) $amount, 3);
+        }
+
+        foreach ($this->profitByMonth($year, $warehouseId, installment: true) as $month => $amount) {
+            $rows[$month]['rebh_installment'] = round((float) $amount, 3);
         }
 
         foreach ($this->discountsByMonth($year, $warehouseId) as $month => $amount) {
@@ -143,14 +155,24 @@ class ProfitReportService
     /**
      * @return Collection<int, float>
      */
-    protected function profitByMonth(int $year, ?int $warehouseId): Collection
+    protected function profitByMonth(int $year, ?int $warehouseId, ?bool $installment = null): Collection
     {
+        $installmentPaymentMethodId = (int) config('erp.payment_method_codes.installment');
+
         return SalesInvoiceLine::query()
             ->join('sales_invoices', 'sales_invoices.id', '=', 'sales_invoice_lines.sales_invoice_id')
             ->whereYear('sales_invoices.invoice_date', $year)
             ->when(
                 filled($warehouseId),
                 fn ($query) => $query->where('sales_invoices.warehouse_id', $warehouseId),
+            )
+            ->when(
+                $installment === true,
+                fn ($query) => $query->where('sales_invoices.payment_method_id', $installmentPaymentMethodId),
+            )
+            ->when(
+                $installment === false,
+                fn ($query) => $query->where('sales_invoices.payment_method_id', '!=', $installmentPaymentMethodId),
             )
             ->selectRaw('MONTH(sales_invoices.invoice_date) AS month')
             ->selectRaw('COALESCE(SUM(sales_invoice_lines.profit), 0) AS total')
