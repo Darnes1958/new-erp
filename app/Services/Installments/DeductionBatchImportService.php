@@ -8,6 +8,7 @@ use App\Models\BankExcelImportSetting;
 use App\Models\DeductionBatch;
 use App\Models\DeductionImportDateRange;
 use App\Models\DeductionImportStagingLine;
+use App\Support\DeductionImportAmountAdjustment;
 use App\Support\InstallmentBankScope;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -391,10 +392,12 @@ class DeductionBatchImportService
             $messages = $exception->errors();
 
             if (isset($messages['installment_contract_id'])) {
-                $contract = $this->matchByAmount(
-                    $this->batchService->activeContractsForAccount($batch, $line->account_number),
-                    (float) $line->amount,
-                ) ?? $this->batchService->activeContractsForAccount($batch, $line->account_number)->first();
+                $contract =                     $this->matchByAmount(
+                        $this->batchService->activeContractsForAccount($batch, $line->account_number),
+                        (float) $line->amount,
+                        $line->getConnectionName(),
+                        (int) $line->payroll_bank_id,
+                    ) ?? $this->batchService->activeContractsForAccount($batch, $line->account_number)->first();
 
                 if ($contract) {
                     return [
@@ -427,7 +430,12 @@ class DeductionBatchImportService
         }
 
         if ($archives->count() > 1) {
-            $matched = $this->matchByAmount($archives, (float) $line->amount) ?? $archives->first();
+            $matched = $this->matchByAmount(
+                $archives,
+                (float) $line->amount,
+                $line->getConnectionName(),
+                (int) $line->payroll_bank_id,
+            ) ?? $archives->first();
 
             return [
                 'contract' => $matched,
@@ -445,7 +453,12 @@ class DeductionBatchImportService
         }
 
         if ($cancelled->count() > 1) {
-            $matched = $this->matchByAmount($cancelled, (float) $line->amount) ?? $cancelled->first();
+            $matched = $this->matchByAmount(
+                $cancelled,
+                (float) $line->amount,
+                $line->getConnectionName(),
+                (int) $line->payroll_bank_id,
+            ) ?? $cancelled->first();
 
             return [
                 'contract' => $matched,
@@ -456,10 +469,19 @@ class DeductionBatchImportService
         return null;
     }
 
-    protected function matchByAmount(EloquentCollection $contracts, float $amount): ?Model
-    {
+    protected function matchByAmount(
+        EloquentCollection $contracts,
+        float $amount,
+        ?string $company,
+        ?int $payrollBankId,
+    ): ?Model {
         return $contracts->first(
-            fn (Model $contract): bool => abs((float) $contract->installment_amount - $amount) < 0.001,
+            fn (Model $contract): bool => DeductionImportAmountAdjustment::matchesContractAmount(
+                (float) $contract->installment_amount,
+                $amount,
+                $company,
+                $payrollBankId,
+            ),
         );
     }
 }

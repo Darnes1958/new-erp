@@ -3,6 +3,7 @@
 namespace App\Imports\Installments;
 
 use App\Models\DeductionImportStagingLine;
+use App\Support\DeductionImportAmountAdjustment;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -66,7 +67,11 @@ class DeductionBatchExcelImport implements ToCollection, WithStartRow
                 'installment_bank_id' => $this->installmentBankId,
                 'account_number' => trim((string) $accountNumber),
                 'customer_name' => $customerName !== null ? trim((string) $customerName) : null,
-                'amount' => round((float) $amount, 3),
+                'amount' => DeductionImportAmountAdjustment::storedAmount(
+                    (float) $amount,
+                    (new DeductionImportStagingLine)->getConnectionName(),
+                    $this->payrollBankId,
+                ),
                 'deduction_date' => $parsedDate,
                 'row_number' => $excelRowNumber,
                 'created_by' => Auth::id(),

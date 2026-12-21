@@ -10,6 +10,8 @@ use App\Models\InstallmentBank;
 use App\Models\PayrollBank;
 use App\Services\Installments\DeductionBatchImportService;
 use App\Support\CompanySettings;
+use App\Support\DeductionImportAmountAdjustment;
+use Illuminate\Support\Facades\Auth;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
@@ -60,7 +62,19 @@ class ListDeductionImportStaging extends ListRecords
                         ->searchable()
                         ->preload()
                         ->live()
-                        ->required(),
+                        ->required()
+                        ->helperText(function (Get $get): ?string {
+                            $percent = DeductionImportAmountAdjustment::deductPercent(
+                                Auth::user()?->company,
+                                filled($get('payroll_bank_id')) ? (int) $get('payroll_bank_id') : null,
+                            );
+
+                            if ($percent === null) {
+                                return null;
+                            }
+
+                            return 'يُخصم '.rtrim(rtrim(number_format($percent, 3, '.', ''), '0'), '.').'% من كل قسط مستورد من الإكسل قبل تخزينه.';
+                        }),
                     Select::make('installment_bank_id')
                         ->label('فرع المصرف')
                         ->options(fn (Get $get): array => InstallmentBank::query()
@@ -125,9 +139,17 @@ class ListDeductionImportStaging extends ListRecords
                         Storage::disk('local')->delete($data['file']);
                     }
 
+                    $session = $importService->currentSession();
+                    $percent = DeductionImportAmountAdjustment::deductPercent(
+                        Auth::user()?->company,
+                        isset($session['payroll_bank_id']) ? (int) $session['payroll_bank_id'] : null,
+                    );
+
                     Notification::make()
                         ->title('تم الاستيراد')
-                        ->body("تم استيراد {$count} سطر.")
+                        ->body($percent === null
+                            ? "تم استيراد {$count} سطر."
+                            : "تم استيراد {$count} سطر بعد خصم ".rtrim(rtrim(number_format($percent, 3, '.', ''), '0'), '.').'% من كل قسط.')
                         ->success()
                         ->send();
                 }),

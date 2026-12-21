@@ -30,9 +30,13 @@ class DeductionBatchesTable
                     ->searchable(),
                 TextColumn::make('installmentBank.name')
                     ->label('المصرف')
-                    ->getStateUsing(fn (DeductionBatch $record): ?string => $record->branchDisplayName())
+                    ->getStateUsing(fn (DeductionBatch $record): ?string => $record->bankDisplayName())
                     ->searchable(query: function ($query, string $search): void {
-                        $query->whereHas('installmentBank', fn ($b) => $b->where('name', 'like', "%{$search}%"));
+                        $query->where(function ($query) use ($search): void {
+                            $query
+                                ->whereHas('payrollBank', fn ($bank) => $bank->where('name', 'like', "%{$search}%"))
+                                ->orWhereHas('installmentBank', fn ($bank) => $bank->where('name', 'like', "%{$search}%"));
+                        });
                     }),
                 TextColumn::make('batch_date')
                     ->label('تاريخ الحافظة')

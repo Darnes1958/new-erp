@@ -124,7 +124,7 @@ class EnterDeductionBatchLines extends Page implements HasSchemas, HasTable
                             ->content(fn (): HtmlString => new HtmlString(
                                 '<div class="space-y-1">'
                                 .'<div class="text-lg font-bold">حافظة رقم <span style="color:#2563eb">'.e((string) $this->batch->id).'</span></div>'
-                                .'<div class="font-semibold">المصرف: <span style="color:#2563eb">'.e($this->batch->branchDisplayName() ?? '—').'</span></div>'
+                                .'<div class="font-semibold">المصرف: <span style="color:#2563eb">'.e($this->batch->bankDisplayName() ?? '—').'</span></div>'
                                 .'</div>'
                             )),
                         Section::make()

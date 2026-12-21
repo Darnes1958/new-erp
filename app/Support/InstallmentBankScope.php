@@ -105,7 +105,7 @@ class InstallmentBankScope
 
     public static function batchBankLabel(DeductionBatch $batch): string
     {
-        $branch = $batch->branchDisplayName() ?? '—';
+        $branch = $batch->bankDisplayName() ?? '—';
 
         return "المصرف: {$branch}";
     }
