@@ -36,9 +36,11 @@ class InstallmentContractPdfService
         InstallmentContract $contract,
         ?OurCompany $company = null,
     ): PdfBuilder {
-        $contract->loadMissing(['customer', 'installmentBank.payrollBank', 'payrollBank']);
+        $contract->loadMissing(['customer', 'installmentBank.payrollBank', 'payrollBank', 'workplace']);
 
         $payrollBank = $contract->payrollBank ?? $contract->installmentBank?->payrollBank;
+        $customer = $contract->customer;
+        $personalCard = filled($customer?->card_no) ? $customer->card_no : $customer?->others;
 
         return Pdf::view('pdf.installments.contract-form', [
             'company' => $company ?? OurCompany::forCurrentUser(),
@@ -47,7 +49,12 @@ class InstallmentContractPdfService
             'payrollAccountNumber' => $payrollBank?->account_number ?? '',
             'periodFrom' => $this->monthYearLabel($contract->contract_start),
             'periodTo' => $this->monthYearLabel($contract->contract_end),
+            'personalCard' => $personalCard ?? '',
+            'workplaceName' => $contract->workplace?->name ?? '',
         ])
+            ->format('a4')
+            ->margins(0, 0, 0, 0)
+            ->footerView('pdf.empty')
             ->name('contract-form-'.$contract->id.'.pdf');
     }
 

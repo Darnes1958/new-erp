@@ -36,7 +36,7 @@ class CustomersTable
                     ->searchable()
                     ->toggleable(),
             ])
-            ->defaultSort('name')
+            ->defaultSort('created_at', 'desc')
             ->striped()
             ->filters([
                 SelectFilter::make('customer_type_id')
