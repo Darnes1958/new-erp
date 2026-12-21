@@ -69,7 +69,8 @@ class DeductionBatchExcelImport implements ToCollection, WithStartRow
                 'customer_name' => $customerName !== null ? trim((string) $customerName) : null,
                 'amount' => DeductionImportAmountAdjustment::storedAmount(
                     (float) $amount,
-                    (new DeductionImportStagingLine)->getConnectionName(),
+                    (new DeductionImportStagingLine)->getConnectionName()
+                        ?: DeductionImportAmountAdjustment::currentCompanyKey(),
                     $this->payrollBankId,
                 ),
                 'deduction_date' => $parsedDate,

@@ -43,7 +43,7 @@ class CollectedTotalsReportPage extends Page implements HasActions, HasForms, Ha
 
     protected static string|\UnitEnum|null $navigationGroup = 'تقارير';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 10;
 
     protected string $view = 'filament.ins.pages.reports.collected-totals-report';
 

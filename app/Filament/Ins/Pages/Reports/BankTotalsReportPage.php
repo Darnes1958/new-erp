@@ -42,7 +42,7 @@ class BankTotalsReportPage extends Page implements HasActions, HasForms, HasTabl
 
     protected static string|\UnitEnum|null $navigationGroup = 'تقارير';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 6;
 
     protected string $view = 'filament.ins.pages.reports.bank-totals-report';
 

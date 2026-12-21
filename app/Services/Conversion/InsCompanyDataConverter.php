@@ -1054,8 +1054,8 @@ class InsCompanyDataConverter
             'suspended_amount' => 0,
             'notes' => $this->stringOrNull($row->notes ?? null),
             'created_by' => $this->resolveCreatedBy($row->emp ?? null),
-            'created_at' => now(),
-            'updated_at' => now(),
+            'created_at' => $row->inp_date ?? $row->sul_date ?? now(),
+            'updated_at' => $row->inp_date ?? $row->sul_date ?? now(),
         ];
     }
 

@@ -47,10 +47,13 @@ class InstallmentContractArchiveService
                 'created_by',
             ]);
 
-            $archive = InstallmentContractArchive::on($connection)->create([
+            $archive = InstallmentContractArchive::on($connection)->make([
                 ...$attributes,
                 'archived_at' => now()->toDateString(),
             ]);
+            $archive->created_at = $contract->created_at;
+            $archive->updated_at = $contract->updated_at;
+            $archive->save();
 
             $contract->deductions()
                 ->orderBy('id')
@@ -138,7 +141,10 @@ class InstallmentContractArchiveService
                 'created_by',
             ]);
 
-            $contract = InstallmentContract::on($connection)->create($attributes);
+            $contract = InstallmentContract::on($connection)->make($attributes);
+            $contract->created_at = $archive->created_at;
+            $contract->updated_at = $archive->updated_at;
+            $contract->save();
 
             $archive->deductions()
                 ->orderBy('id')

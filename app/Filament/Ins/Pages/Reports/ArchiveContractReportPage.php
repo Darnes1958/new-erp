@@ -101,13 +101,16 @@ class ArchiveContractReportPage extends Page implements HasActions, HasSchemas, 
 
     public function mount(): void
     {
-        $firstId = InstallmentContractArchive::query()->min('id');
+        $requestedId = request()->integer('contract');
+        $contractId = $requestedId > 0 && InstallmentContractArchive::query()->whereKey($requestedId)->exists()
+            ? $requestedId
+            : InstallmentContractArchive::query()->min('id');
 
-        if (! $firstId) {
+        if (! $contractId) {
             return;
         }
 
-        $this->loadArchive((int) $firstId);
+        $this->loadArchive((int) $contractId);
 
         $this->contractSearchForm->fill([
             'contractId' => $this->contractId,

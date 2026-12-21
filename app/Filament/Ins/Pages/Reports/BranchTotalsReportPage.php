@@ -43,7 +43,7 @@ class BranchTotalsReportPage extends Page implements HasActions, HasForms, HasTa
 
     protected static string|\UnitEnum|null $navigationGroup = 'تقارير';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 8;
 
     protected string $view = 'filament.ins.pages.reports.branch-totals-report';
 

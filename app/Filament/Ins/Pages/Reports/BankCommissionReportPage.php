@@ -43,7 +43,7 @@ class BankCommissionReportPage extends Page implements HasActions, HasForms, Has
 
     protected static string|\UnitEnum|null $navigationGroup = 'تقارير';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 7;
 
     protected string $view = 'filament.ins.pages.reports.bank-commission-report';
 

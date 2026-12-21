@@ -45,7 +45,7 @@ class BranchCommissionReportPage extends Page implements HasActions, HasForms, H
 
     protected static string|\UnitEnum|null $navigationGroup = 'تقارير';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 9;
 
     protected string $view = 'filament.ins.pages.reports.branch-commission-report';
 

@@ -53,6 +53,12 @@ class InstallmentReportsHub extends Page
                 'status' => 'ready',
             ],
             [
+                'title' => 'استعلام عن عقود الأرشيف',
+                'description' => 'جدول بعقود الأرشيف مرتب افتراضياً حسب تاريخ الإنشاء من الأحدث.',
+                'url' => ArchiveContractsReportPage::getUrl(),
+                'status' => 'ready',
+            ],
+            [
                 'title' => 'تقرير عقود الزبون',
                 'description' => 'عرض عقود زبون واحد: قائمة، أرشيف، ملغاة، أو الكل.',
                 'url' => CustomerContractsReportPage::getUrl(),
