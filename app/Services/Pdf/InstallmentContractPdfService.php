@@ -4,6 +4,7 @@ namespace App\Services\Pdf;
 
 use App\Models\InstallmentContract;
 use App\Models\OurCompany;
+use App\Services\Installments\InstallmentContractMetricsService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -41,6 +42,14 @@ class InstallmentContractPdfService
         $payrollBank = $contract->payrollBank ?? $contract->installmentBank?->payrollBank;
         $customer = $contract->customer;
         $personalCard = filled($customer?->card_no) ? $customer->card_no : $customer?->others;
+        $periodEnd = $contract->contract_end;
+
+        if (blank($periodEnd) && filled($contract->contract_start) && (int) $contract->installment_count > 0) {
+            $periodEnd = InstallmentContractMetricsService::contractEndDate(
+                $contract->contract_start,
+                (int) $contract->installment_count,
+            );
+        }
 
         return Pdf::view('pdf.installments.contract-form', [
             'company' => $company ?? OurCompany::forCurrentUser(),
@@ -48,7 +57,7 @@ class InstallmentContractPdfService
             'payrollBankName' => $payrollBank?->name ?? '',
             'payrollAccountNumber' => $payrollBank?->account_number ?? '',
             'periodFrom' => $this->monthYearLabel($contract->contract_start),
-            'periodTo' => $this->monthYearLabel($contract->contract_end),
+            'periodTo' => $this->monthYearLabel($periodEnd),
             'personalCard' => $personalCard ?? '',
             'workplaceName' => $contract->workplace?->name ?? '',
         ])

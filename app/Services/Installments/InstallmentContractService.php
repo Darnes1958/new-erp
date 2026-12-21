@@ -10,6 +10,7 @@ use App\Models\InstallmentDeduction;
 use App\Models\InstallmentSurplus;
 use App\Models\InstallmentSuspended;
 use App\Models\SalesInvoice;
+use App\Services\Conversion\InsMainArc;
 use App\Services\SystemOperationLogger;
 use App\Support\SystemOperationContext;
 use App\Support\SystemOperationType;
@@ -26,11 +27,20 @@ class InstallmentContractService
 
     public static function nextContractId(): int
     {
-        $activeMax = (int) (InstallmentContract::query()->max('id') ?? 0);
-        $archiveMax = (int) (InstallmentContractArchive::query()->max('id') ?? 0);
-        $cancelledMax = (int) (InstallmentCancelledContract::query()->max('id') ?? 0);
+        return max(
+            self::maxOperationalContractId(InstallmentContract::query()),
+            self::maxOperationalContractId(InstallmentContractArchive::query()),
+            self::maxOperationalContractId(InstallmentCancelledContract::query()),
+        ) + 1;
+    }
 
-        return max($activeMax, $archiveMax, $cancelledMax) + 1;
+    /**
+     * Archive rows converted from legacy MainArc may use ID_OFFSET + order_no.
+     * Those ids must not advance the live contract sequence.
+     */
+    protected static function maxOperationalContractId(Builder $query): int
+    {
+        return (int) ($query->where('id', '<', InsMainArc::ID_OFFSET)->max('id') ?? 0);
     }
 
     public static function eligibleSalesInvoicesQuery()
@@ -246,6 +256,10 @@ class InstallmentContractService
             'payroll_bank_id' => $payrollBankId,
             'bank_account_number' => $data['bank_account_number'] ?? null,
             'contract_start' => $data['contract_start'] ?? now()->toDateString(),
+            'contract_end' => InstallmentContractMetricsService::contractEndDate(
+                $data['contract_start'] ?? now()->toDateString(),
+                $installmentCount,
+            ),
             'contract_total' => $contractTotal,
             'installment_count' => $installmentCount,
             'installment_amount' => $installmentAmount,
@@ -345,6 +359,10 @@ class InstallmentContractService
             'payroll_bank_id' => $payrollBankId,
             'bank_account_number' => $data['bank_account_number'] ?? null,
             'contract_start' => $data['contract_start'] ?? $contract->contract_start,
+            'contract_end' => InstallmentContractMetricsService::contractEndDate(
+                $data['contract_start'] ?? $contract->contract_start,
+                $installmentCount,
+            ),
             'contract_total' => $contractTotal,
             'installment_count' => $installmentCount,
             'installment_amount' => $installmentAmount,
@@ -457,6 +475,7 @@ class InstallmentContractService
             'payroll_bank_id' => $payrollBankId,
             'bank_account_number' => $data['bank_account_number'] ?? null,
             'contract_start' => $contractStart,
+            'contract_end' => InstallmentContractMetricsService::contractEndDate($contractStart, $installmentCount),
             'contract_total' => $contractTotal,
             'installment_count' => $installmentCount,
             'installment_amount' => $installmentAmount,
@@ -512,6 +531,10 @@ class InstallmentContractService
             'payroll_bank_id' => $payrollBankId,
             'bank_account_number' => $data['bank_account_number'] ?? null,
             'contract_start' => $data['contract_start'] ?? $contract->contract_start,
+            'contract_end' => InstallmentContractMetricsService::contractEndDate(
+                $data['contract_start'] ?? $contract->contract_start,
+                $installmentCount,
+            ),
             'contract_total' => $contractTotal,
             'installment_count' => $installmentCount,
             'installment_amount' => $installmentAmount,

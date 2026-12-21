@@ -37,6 +37,15 @@ class InstallmentContractMetricsService
         return self::day28OfMonth($contractStart)->toDateString();
     }
 
+    public static function contractEndDate(Carbon|string $contractStart, int $installmentCount): string
+    {
+        $lastMonth = Carbon::parse($contractStart)
+            ->startOfMonth()
+            ->addMonthsNoOverflow(max(0, $installmentCount - 1));
+
+        return self::day28OfMonth($lastMonth)->toDateString();
+    }
+
     public static function nextInstallmentDateAfter(Carbon|string $previousDueDate): string
     {
         return self::day28OfMonth(

@@ -154,6 +154,7 @@ class InstallmentContractMergeService
                 'payroll_bank_id' => $payrollBankId,
                 'bank_account_number' => $data['bank_account_number'] ?? $previousContract->bank_account_number,
                 'contract_start' => $contractStart,
+                'contract_end' => InstallmentContractMetricsService::contractEndDate($contractStart, $installmentCount),
                 'contract_total' => $contractTotal,
                 'installment_count' => $installmentCount,
                 'installment_amount' => $installmentAmount,
