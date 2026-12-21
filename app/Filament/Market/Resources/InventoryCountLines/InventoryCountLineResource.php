@@ -9,6 +9,7 @@ use App\Filament\Market\Resources\InventoryCountLines\Schemas\InventoryCountLine
 use App\Filament\Market\Resources\InventoryCountLines\Tables\InventoryCountLinesTable;
 use App\Models\InventoryCountLine;
 use App\Models\InventoryCountSession;
+use App\Support\Authz;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -28,13 +29,13 @@ class InventoryCountLineResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedArchiveBox;
 
-    protected static string|\UnitEnum|null $navigationGroup = AdminNavigationGroup::Management;
+    protected static string|\UnitEnum|null $navigationGroup = AdminNavigationGroup::InventoryAndDamage;
 
     protected static ?int $navigationSort = 4;
 
     public static function shouldRegisterNavigation(): bool
     {
-        return \App\Support\Authz::can('المخزون');
+        return Authz::can('المخزون');
     }
 
     public static function canAccess(): bool

@@ -9,6 +9,7 @@ use App\Filament\Market\Resources\InventoryCountSessions\Pages\ListInventoryCoun
 use App\Filament\Market\Resources\InventoryCountSessions\Schemas\InventoryCountSessionForm;
 use App\Filament\Market\Resources\InventoryCountSessions\Tables\InventoryCountSessionsTable;
 use App\Models\InventoryCountSession;
+use App\Support\Authz;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -29,7 +30,7 @@ class InventoryCountSessionResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
 
-    protected static string|\UnitEnum|null $navigationGroup = AdminNavigationGroup::Management;
+    protected static string|\UnitEnum|null $navigationGroup = AdminNavigationGroup::InventoryAndDamage;
 
     protected static ?string $navigationParentItem = 'جرد';
 
@@ -39,7 +40,7 @@ class InventoryCountSessionResource extends Resource
     {
         $user = Auth::user();
 
-        return \App\Support\Authz::can('المخزون');
+        return Authz::can('المخزون');
     }
 
     public static function canAccess(): bool

@@ -4,5 +4,7 @@ namespace App\Filament\Admin\Support;
 
 final class AdminNavigationGroup
 {
-    public const Management = 'ادارة';
+    public const Profits = 'الارباح';
+
+    public const InventoryAndDamage = 'الجرد والتالف';
 }

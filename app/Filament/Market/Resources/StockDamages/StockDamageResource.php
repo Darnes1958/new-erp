@@ -26,7 +26,7 @@ class StockDamageResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedTrash;
 
-    protected static string|\UnitEnum|null $navigationGroup = AdminNavigationGroup::Management;
+    protected static string|\UnitEnum|null $navigationGroup = AdminNavigationGroup::InventoryAndDamage;
 
     protected static ?int $navigationSort = 5;
 

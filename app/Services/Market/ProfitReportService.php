@@ -10,6 +10,7 @@ use App\Models\RentTransaction;
 use App\Models\SalaryTransaction;
 use App\Models\SalesInvoice;
 use App\Models\SalesInvoiceLine;
+use App\Models\Warehouse;
 use Illuminate\Support\Collection;
 
 class ProfitReportService
@@ -38,6 +39,99 @@ class ProfitReportService
             ->whereYear('expense_date', $year)
             ->whereNull('warehouse_id')
             ->sum('amount');
+    }
+
+    public function adminExpensesTotalForPeriod(?string $dateFrom, ?string $dateTo): float
+    {
+        return (float) Expense::query()
+            ->whereNull('warehouse_id')
+            ->when(filled($dateFrom), fn ($query) => $query->whereDate('expense_date', '>=', $dateFrom))
+            ->when(filled($dateTo), fn ($query) => $query->whereDate('expense_date', '<=', $dateTo))
+            ->sum('amount');
+    }
+
+    /**
+     * @return Collection<int, array{
+     *     warehouse_id: int,
+     *     warehouse_name: string,
+     *     sales_cash: float,
+     *     rebh_cash: float,
+     *     sales_installment: float,
+     *     rebh_installment: float,
+     *     sales_total: float,
+     *     rebh: float,
+     *     masr: float,
+     *     sal: float,
+     *     rent: float,
+     *     ksm: float,
+     *     safi: float
+     * }>
+     */
+    public function warehousePeriodSummary(?string $dateFrom, ?string $dateTo): Collection
+    {
+        $installmentPaymentMethodId = (int) config('erp.payment_method_codes.installment');
+        $salesByWarehouse = $this->salesByWarehouseForPeriod($dateFrom, $dateTo, $installmentPaymentMethodId);
+        $profitByWarehouse = $this->profitByWarehouseForPeriod($dateFrom, $dateTo, $installmentPaymentMethodId);
+        $discountsByWarehouse = $this->discountsByWarehouseForPeriod($dateFrom, $dateTo);
+        $expensesByWarehouse = $this->expensesByWarehouseForPeriod($dateFrom, $dateTo);
+        $salariesByWarehouse = $this->salariesByWarehouseForPeriod($dateFrom, $dateTo);
+        $rentsByWarehouse = $this->rentsByWarehouseForPeriod($dateFrom, $dateTo);
+
+        $warehouseIds = collect()
+            ->merge($salesByWarehouse->keys())
+            ->merge($profitByWarehouse->keys())
+            ->merge($discountsByWarehouse->keys())
+            ->merge($expensesByWarehouse->keys())
+            ->merge($salariesByWarehouse->keys())
+            ->merge($rentsByWarehouse->keys())
+            ->unique()
+            ->filter()
+            ->values();
+
+        $warehouseNames = Warehouse::query()
+            ->whereIn('id', $warehouseIds)
+            ->pluck('name', 'id');
+
+        return $warehouseIds
+            ->map(function ($warehouseId) use (
+                $warehouseNames,
+                $salesByWarehouse,
+                $profitByWarehouse,
+                $discountsByWarehouse,
+                $expensesByWarehouse,
+                $salariesByWarehouse,
+                $rentsByWarehouse,
+            ): array {
+                $sales = $salesByWarehouse->get($warehouseId, ['cash' => 0.0, 'installment' => 0.0]);
+                $profit = $profitByWarehouse->get($warehouseId, ['cash' => 0.0, 'installment' => 0.0]);
+                $salesCash = round((float) $sales['cash'], 3);
+                $salesInstallment = round((float) $sales['installment'], 3);
+                $rebhCash = round((float) $profit['cash'], 3);
+                $rebhInstallment = round((float) $profit['installment'], 3);
+                $rebh = round($rebhCash + $rebhInstallment, 3);
+                $masr = round((float) $expensesByWarehouse->get($warehouseId, 0), 3);
+                $sal = round((float) $salariesByWarehouse->get($warehouseId, 0), 3);
+                $rent = round((float) $rentsByWarehouse->get($warehouseId, 0), 3);
+                $ksm = round((float) $discountsByWarehouse->get($warehouseId, 0), 3);
+
+                return [
+                    'warehouse_id' => (int) $warehouseId,
+                    'warehouse_name' => (string) ($warehouseNames[$warehouseId] ?? '—'),
+                    'sales_cash' => $salesCash,
+                    'rebh_cash' => $rebhCash,
+                    'sales_installment' => $salesInstallment,
+                    'rebh_installment' => $rebhInstallment,
+                    'sales_total' => round($salesCash + $salesInstallment, 3),
+                    'rebh' => $rebh,
+                    'masr' => $masr,
+                    'sal' => $sal,
+                    'rent' => $rent,
+                    'ksm' => $ksm,
+                    'safi' => round($rebh - $masr - $sal - $rent - $ksm, 3),
+                ];
+            })
+            ->sortBy('warehouse_name', SORT_NATURAL)
+            ->values();
     }
 
     public function hasInventoryCountForYear(int $year, ?int $warehouseId = null): bool
@@ -269,6 +363,124 @@ SQL;
             ->selectRaw('COALESCE(SUM(rent_transactions.amount), 0) AS total')
             ->groupByRaw($monthExpression)
             ->pluck('total', 'month');
+    }
+
+    /**
+     * @return Collection<int, array{cash: float, installment: float}>
+     */
+    protected function salesByWarehouseForPeriod(?string $dateFrom, ?string $dateTo, int $installmentPaymentMethodId): Collection
+    {
+        $rows = SalesInvoice::query()
+            ->whereNotNull('warehouse_id')
+            ->when(filled($dateFrom), fn ($query) => $query->whereDate('invoice_date', '>=', $dateFrom))
+            ->when(filled($dateTo), fn ($query) => $query->whereDate('invoice_date', '<=', $dateTo))
+            ->selectRaw('warehouse_id')
+            ->selectRaw('COALESCE(SUM(CASE WHEN payment_method_id = ? THEN grand_total ELSE 0 END), 0) AS installment_total', [$installmentPaymentMethodId])
+            ->selectRaw('COALESCE(SUM(CASE WHEN payment_method_id <> ? THEN grand_total ELSE 0 END), 0) AS cash_total', [$installmentPaymentMethodId])
+            ->groupBy('warehouse_id')
+            ->get();
+
+        return $rows->mapWithKeys(fn ($row): array => [
+            (int) $row->warehouse_id => [
+                'cash' => (float) $row->cash_total,
+                'installment' => (float) $row->installment_total,
+            ],
+        ]);
+    }
+
+    /**
+     * @return Collection<int, array{cash: float, installment: float}>
+     */
+    protected function profitByWarehouseForPeriod(?string $dateFrom, ?string $dateTo, int $installmentPaymentMethodId): Collection
+    {
+        $rows = SalesInvoiceLine::query()
+            ->join('sales_invoices', 'sales_invoices.id', '=', 'sales_invoice_lines.sales_invoice_id')
+            ->whereNotNull('sales_invoices.warehouse_id')
+            ->when(filled($dateFrom), fn ($query) => $query->whereDate('sales_invoices.invoice_date', '>=', $dateFrom))
+            ->when(filled($dateTo), fn ($query) => $query->whereDate('sales_invoices.invoice_date', '<=', $dateTo))
+            ->selectRaw('sales_invoices.warehouse_id AS warehouse_id')
+            ->selectRaw('COALESCE(SUM(CASE WHEN sales_invoices.payment_method_id = ? THEN sales_invoice_lines.profit ELSE 0 END), 0) AS installment_total', [$installmentPaymentMethodId])
+            ->selectRaw('COALESCE(SUM(CASE WHEN sales_invoices.payment_method_id <> ? THEN sales_invoice_lines.profit ELSE 0 END), 0) AS cash_total', [$installmentPaymentMethodId])
+            ->groupBy('sales_invoices.warehouse_id')
+            ->get();
+
+        return $rows->mapWithKeys(fn ($row): array => [
+            (int) $row->warehouse_id => [
+                'cash' => (float) $row->cash_total,
+                'installment' => (float) $row->installment_total,
+            ],
+        ]);
+    }
+
+    /**
+     * @return Collection<int, float>
+     */
+    protected function discountsByWarehouseForPeriod(?string $dateFrom, ?string $dateTo): Collection
+    {
+        return SalesInvoice::query()
+            ->whereNotNull('warehouse_id')
+            ->when(filled($dateFrom), fn ($query) => $query->whereDate('invoice_date', '>=', $dateFrom))
+            ->when(filled($dateTo), fn ($query) => $query->whereDate('invoice_date', '<=', $dateTo))
+            ->selectRaw('warehouse_id')
+            ->selectRaw('COALESCE(SUM(discount), 0) AS total')
+            ->groupBy('warehouse_id')
+            ->pluck('total', 'warehouse_id')
+            ->map(fn ($total): float => (float) $total);
+    }
+
+    /**
+     * @return Collection<int, float>
+     */
+    protected function expensesByWarehouseForPeriod(?string $dateFrom, ?string $dateTo): Collection
+    {
+        return Expense::query()
+            ->whereNotNull('warehouse_id')
+            ->when(filled($dateFrom), fn ($query) => $query->whereDate('expense_date', '>=', $dateFrom))
+            ->when(filled($dateTo), fn ($query) => $query->whereDate('expense_date', '<=', $dateTo))
+            ->selectRaw('warehouse_id')
+            ->selectRaw('COALESCE(SUM(amount), 0) AS total')
+            ->groupBy('warehouse_id')
+            ->pluck('total', 'warehouse_id')
+            ->map(fn ($total): float => (float) $total);
+    }
+
+    /**
+     * @return Collection<int, float>
+     */
+    protected function salariesByWarehouseForPeriod(?string $dateFrom, ?string $dateTo): Collection
+    {
+        return SalaryTransaction::query()
+            ->join('salary_profiles', 'salary_profiles.id', '=', 'salary_transactions.salary_profile_id')
+            ->whereNotNull('salary_profiles.warehouse_id')
+            ->whereIn('salary_transactions.transaction_type', [
+                SalaryTransactionType::Salary->value,
+                SalaryTransactionType::Addition->value,
+            ])
+            ->when(filled($dateFrom), fn ($query) => $query->whereDate('salary_transactions.transaction_date', '>=', $dateFrom))
+            ->when(filled($dateTo), fn ($query) => $query->whereDate('salary_transactions.transaction_date', '<=', $dateTo))
+            ->selectRaw('salary_profiles.warehouse_id AS warehouse_id')
+            ->selectRaw('COALESCE(SUM(salary_transactions.amount), 0) AS total')
+            ->groupBy('salary_profiles.warehouse_id')
+            ->pluck('total', 'warehouse_id')
+            ->map(fn ($total): float => (float) $total);
+    }
+
+    /**
+     * @return Collection<int, float>
+     */
+    protected function rentsByWarehouseForPeriod(?string $dateFrom, ?string $dateTo): Collection
+    {
+        return RentTransaction::query()
+            ->join('rent_profiles', 'rent_profiles.id', '=', 'rent_transactions.rent_profile_id')
+            ->where('rent_transactions.transaction_type', RentTransactionType::Rent->value)
+            ->whereNotNull('rent_profiles.warehouse_id')
+            ->when(filled($dateFrom), fn ($query) => $query->whereDate('rent_transactions.transaction_date', '>=', $dateFrom))
+            ->when(filled($dateTo), fn ($query) => $query->whereDate('rent_transactions.transaction_date', '<=', $dateTo))
+            ->selectRaw('rent_profiles.warehouse_id AS warehouse_id')
+            ->selectRaw('COALESCE(SUM(rent_transactions.amount), 0) AS total')
+            ->groupBy('rent_profiles.warehouse_id')
+            ->pluck('total', 'warehouse_id')
+            ->map(fn ($total): float => (float) $total);
     }
 
     protected function monthName(int $month): string

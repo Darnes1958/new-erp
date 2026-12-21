@@ -302,6 +302,84 @@ class InsPanelProvider extends PanelProvider
                         .dark .ins-contract-customer-hint--active .ins-contract-customer-hint__link:focus-visible strong {
                             color: rgb(110 231 183);
                         }
+
+                        .ins-contract-deductions-summary {
+                            display: flex;
+                            flex-wrap: wrap;
+                            align-items: stretch;
+                            gap: 0.45rem;
+                        }
+
+                        .ins-contract-deductions-summary__chip {
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 0.4rem;
+                            min-width: 6.75rem;
+                            padding: 0.45rem 0.75rem;
+                            border-radius: 0.55rem;
+                            border: 1px solid transparent;
+                            font-size: 0.8125rem;
+                            line-height: 1.2;
+                            white-space: nowrap;
+                        }
+
+                        .ins-contract-deductions-summary__label {
+                            font-weight: 600;
+                        }
+
+                        .ins-contract-deductions-summary__value {
+                            font-weight: 800;
+                            font-variant-numeric: tabular-nums;
+                            font-size: 0.95rem;
+                        }
+
+                        .ins-contract-deductions-summary__chip--total {
+                            background: rgb(239 246 255);
+                            border-color: rgb(147 197 253);
+                            color: rgb(29 78 216);
+                        }
+
+                        .ins-contract-deductions-summary__chip--collected {
+                            background: rgb(236 253 245);
+                            border-color: rgb(110 231 183);
+                            color: rgb(4 120 87);
+                        }
+
+                        .ins-contract-deductions-summary__chip--remaining {
+                            background: rgb(254 242 242);
+                            border-color: rgb(252 165 165);
+                            color: rgb(185 28 28);
+                        }
+
+                        .ins-contract-deductions-summary__chip--late {
+                            background: rgb(255 247 237);
+                            border-color: rgb(253 186 116);
+                            color: rgb(194 65 12);
+                        }
+
+                        .dark .ins-contract-deductions-summary__chip--total {
+                            background: rgb(23 37 84 / 0.55);
+                            border-color: rgb(59 130 246 / 0.55);
+                            color: rgb(147 197 253);
+                        }
+
+                        .dark .ins-contract-deductions-summary__chip--collected {
+                            background: rgb(6 78 59 / 0.45);
+                            border-color: rgb(52 211 153 / 0.45);
+                            color: rgb(110 231 183);
+                        }
+
+                        .dark .ins-contract-deductions-summary__chip--remaining {
+                            background: rgb(127 29 29 / 0.4);
+                            border-color: rgb(248 113 113 / 0.45);
+                            color: rgb(252 165 165);
+                        }
+
+                        .dark .ins-contract-deductions-summary__chip--late {
+                            background: rgb(124 45 18 / 0.4);
+                            border-color: rgb(251 146 60 / 0.5);
+                            color: rgb(253 186 116);
+                        }
                     </style>
                 HTML,
             );

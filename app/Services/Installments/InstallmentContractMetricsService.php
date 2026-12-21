@@ -113,6 +113,11 @@ class InstallmentContractMetricsService
 
     /**
      * Count of installments overdue as of $asOf (legacy Late field).
+     *
+     * Business rule: months from the contract's first due month through the
+     * current month (inclusive), minus collected deductions, capped by remaining.
+     *
+     * Example: start 2026-03-01, as of 2026-12, paid 4 → expected 10, late 6.
      */
     public function calculateLateCount(
         InstallmentContract $contract,
@@ -121,22 +126,26 @@ class InstallmentContractMetricsService
         ?Carbon $asOf = null,
     ): int {
         $asOf ??= now();
-        $nextInstallmentDate ??= $contract->next_installment_date?->toDateString()
-            ?? self::initialNextInstallmentDate($contract->contract_start ?? $asOf);
         $deductionCount ??= (int) $contract->deductions()->count();
 
-        $dueDate = Carbon::parse($nextInstallmentDate)->startOfDay();
-        $today = $asOf->copy()->startOfDay();
-
-        if ($today->lte($dueDate)) {
+        if (! $contract->contract_start) {
             return 0;
         }
 
-        $months = (int) $dueDate->diffInMonths($today);
+        $firstDueMonth = self::day28OfMonth($contract->contract_start)->startOfMonth();
+        $currentMonth = $asOf->copy()->startOfMonth();
 
-        $remainingCapacity = self::remainingInstallmentCount($contract, $deductionCount);
+        if ($currentMonth->lt($firstDueMonth)) {
+            return 0;
+        }
 
-        return max(0, min($months, $remainingCapacity));
+        $monthsElapsed = (int) round($firstDueMonth->floatDiffInMonths($currentMonth)) + 1;
+        $expectedDue = min((int) $contract->installment_count, max(0, $monthsElapsed));
+        $late = max(0, $expectedDue - $deductionCount);
+
+        $remainingCapacity = self::remainingInstallmentCount($contract, $deductionCount, (float) $contract->balance);
+
+        return max(0, min($late, $remainingCapacity));
     }
 
     public function refreshLateCounts(?Carbon $asOf = null): int

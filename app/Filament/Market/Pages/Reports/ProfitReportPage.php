@@ -24,10 +24,10 @@ use Illuminate\Support\Facades\Auth;
 class ProfitReportPage extends Page implements HasActions, HasForms, HasTable
 {
     use ConfiguresProfitReportTable;
-    use ShowsInventoryCountCallouts;
     use InteractsWithActions;
     use InteractsWithForms;
     use InteractsWithTable;
+    use ShowsInventoryCountCallouts;
 
     protected static bool $isDiscovered = false;
 
@@ -39,7 +39,7 @@ class ProfitReportPage extends Page implements HasActions, HasForms, HasTable
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
-    protected static string|\UnitEnum|null $navigationGroup = AdminNavigationGroup::Management;
+    protected static string|\UnitEnum|null $navigationGroup = AdminNavigationGroup::Profits;
 
     protected static ?int $navigationSort = 1;
 

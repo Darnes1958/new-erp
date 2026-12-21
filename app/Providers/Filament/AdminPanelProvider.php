@@ -2,16 +2,18 @@
 
 namespace App\Providers\Filament;
 
-use App\Filament\Pages\Auth\EditProfile;
-use App\Http\Middleware\FilamentAuthenticate;
-use App\Http\Middleware\FilamentAuthenticateSession;
 use App\Filament\Admin\Support\AdminNavigationGroup;
 use App\Filament\Market\Pages\Reports\ProfitReportPage;
+use App\Filament\Market\Pages\Reports\WarehousePeriodMovementReportPage;
+use App\Filament\Market\Pages\Reports\WarehousePeriodProfitReportPage;
 use App\Filament\Market\Pages\Reports\WarehouseProfitReportPage;
 use App\Filament\Market\Resources\InventoryCountLines\InventoryCountLineResource;
 use App\Filament\Market\Resources\InventoryCountSessions\InventoryCountSessionResource;
 use App\Filament\Market\Resources\StockDamages\StockDamageResource;
 use App\Filament\Market\Widgets\ProfitChartWidget;
+use App\Filament\Pages\Auth\EditProfile;
+use App\Http\Middleware\FilamentAuthenticate;
+use App\Http\Middleware\FilamentAuthenticateSession;
 use App\Support\DashboardWidgets;
 use App\Support\FilamentSidebarStyle;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -56,6 +58,8 @@ class AdminPanelProvider extends PanelProvider
                 Dashboard::class,
                 ProfitReportPage::class,
                 WarehouseProfitReportPage::class,
+                WarehousePeriodProfitReportPage::class,
+                WarehousePeriodMovementReportPage::class,
             ])
             ->resources([
                 InventoryCountSessionResource::class,
@@ -71,7 +75,8 @@ class AdminPanelProvider extends PanelProvider
                 ProfitChartWidget::class,
             ])
             ->navigationGroups([
-                NavigationGroup::make(AdminNavigationGroup::Management),
+                NavigationGroup::make(AdminNavigationGroup::Profits),
+                NavigationGroup::make(AdminNavigationGroup::InventoryAndDamage),
                 NavigationGroup::make('المستخدمون'),
                 NavigationGroup::make('مراقبة النظام'),
                 NavigationGroup::make('استيراد Excel'),

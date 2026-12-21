@@ -10,6 +10,7 @@ use App\Models\InstallmentDeduction;
 use App\Models\InstallmentSurplus;
 use App\Models\InstallmentSuspended;
 use App\Services\Installments\InstallmentContractArchiveService;
+use App\Services\Installments\InstallmentContractMetricsService;
 use App\Services\Pdf\InstallmentContractPdfService;
 use App\Support\PdfDownload;
 use Filament\Actions\Action;
@@ -274,6 +275,7 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
                     fn (Builder $query): Builder => $query->where('installment_contract_id', $this->contractId),
                     fn (Builder $query): Builder => $query->whereRaw('1 = 0'),
                 ))
+            ->heading(fn (): HtmlString => $this->deductionsTableHeading())
             ->columns([
                 TextColumn::make('sequence')
                     ->label('ت')
@@ -697,6 +699,45 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
             (string) $contract->id,
             (string) ($contract->customer?->name ?? ''),
             (string) ($contract->bank_account_number ?? ''),
+        );
+    }
+
+    protected function deductionsTableHeading(): HtmlString
+    {
+        $total = (int) ($this->contract?->installment_count ?? 0);
+        $remaining = (int) ($this->contract?->installments_remaining ?? 0);
+        $collected = $this->contractId
+            ? (int) InstallmentDeduction::query()
+                ->where('installment_contract_id', $this->contractId)
+                ->count()
+            : 0;
+        $late = $this->contract
+            ? app(InstallmentContractMetricsService::class)->calculateLateCount(
+                $this->contract,
+                deductionCount: $collected,
+            )
+            : 0;
+
+        return new HtmlString(
+            '<div class="ins-contract-deductions-summary">'
+            .$this->deductionsSummaryChip('total', 'عدد الأقساط', $total)
+            .$this->deductionsSummaryChip('collected', 'المحصّلة', $collected)
+            .$this->deductionsSummaryChip('remaining', 'المتبقية', $remaining)
+            .$this->deductionsSummaryChip('late', 'المتأخرة', $late)
+            .'</div>'
+        );
+    }
+
+    protected function deductionsSummaryChip(string $tone, string $label, int $count): string
+    {
+        return sprintf(
+            '<div class="ins-contract-deductions-summary__chip ins-contract-deductions-summary__chip--%1$s">'
+            .'<span class="ins-contract-deductions-summary__label">%2$s</span>'
+            .'<strong class="ins-contract-deductions-summary__value">%3$s</strong>'
+            .'</div>',
+            e($tone),
+            e($label),
+            e(number_format($count)),
         );
     }
 
