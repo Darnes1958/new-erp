@@ -51,10 +51,6 @@ class SalesInvoiceUpdateService
             }
         }
 
-        if ($originalLines->count() === 1 && $keptSourceIds->isEmpty()) {
-            return 'يجب أن تحتوي الفاتورة على صنف واحد على الأقل';
-        }
-
         foreach ($workLines as $workLine) {
             if (! $workLine->source_sales_invoice_line_id) {
                 continue;
