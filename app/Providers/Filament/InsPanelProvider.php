@@ -127,6 +127,19 @@ class InsPanelProvider extends PanelProvider
                             direction: ltr;
                         }
 
+                        .ins-contract-print-actions,
+                        .ins-contract-print-actions .fi-ac {
+                            display: flex;
+                            flex-wrap: nowrap;
+                            align-items: flex-end;
+                            align-self: end;
+                            gap: 0.35rem;
+                        }
+
+                        .ins-contract-print-actions {
+                            padding-bottom: 0.15rem;
+                        }
+
                         .ins-contract-adjustments {
                             margin-top: 1.35rem;
                             padding: 0.65rem 0.75rem;

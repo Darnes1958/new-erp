@@ -19,18 +19,24 @@ class InstallmentContractPdfService
         InstallmentContract $contract,
         Collection $deductions,
         ?OurCompany $company = null,
+        bool $includeInvoiceItems = true,
     ): PdfBuilder {
-        $contract->loadMissing(['customer', 'installmentBank', 'salesInvoice.lines.item']);
+        $contract->loadMissing(['customer', 'installmentBank']);
+
+        if ($includeInvoiceItems) {
+            $contract->loadMissing(['salesInvoice.lines.item']);
+        }
 
         return Pdf::view('pdf.installments.contract-summary', [
             'company' => $company ?? OurCompany::forCurrentUser(),
             'contract' => $contract,
+            'includeInvoiceItems' => $includeInvoiceItems,
             'deductions' => $deductions->sortBy([
                 ['sequence', 'asc'],
                 ['id', 'asc'],
             ])->values(),
         ])
-            ->name('contract-'.$contract->id.'.pdf');
+            ->name(($includeInvoiceItems ? 'contract-' : 'contract-without-invoice-').$contract->id.'.pdf');
     }
 
     public function contractFormReport(

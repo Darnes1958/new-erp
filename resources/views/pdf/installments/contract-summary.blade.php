@@ -64,7 +64,7 @@
         </tbody>
     </table>
 
-    @if ($contract->salesInvoice?->lines?->isNotEmpty())
+    @if (($includeInvoiceItems ?? true) && $contract->salesInvoice?->lines?->isNotEmpty())
         <br>
         <div style="font-size: 12pt; font-weight: bold; margin-bottom: 4px;">
             أصناف الفاتورة {{ $contract->sales_invoice_id }}

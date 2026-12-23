@@ -3,7 +3,6 @@
 namespace App\Filament\Ins\Pages\Reports;
 
 use App\Enums\InstallmentDeductionType;
-use App\Filament\Ins\Support\InstallmentListPrintActions;
 use App\Models\InstallmentContract;
 use App\Models\InstallmentContractArchive;
 use App\Models\InstallmentDeduction;
@@ -119,7 +118,7 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
             ->components([
                 Select::make('contractId')
                     ->label('بحث عن العقد')
-                    ->columnSpan(3)
+                    ->columnSpan(4)
                     ->searchable()
                     ->searchPrompt('ابحث برقم العقد أو اسم الزبون أو الحساب...')
                     ->noSearchResultsMessage('لا توجد عقود مطابقة')
@@ -134,6 +133,7 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
                     }),
                 TextInput::make('contractNumber')
                     ->label('رقم العقد')
+                    ->columnSpan(2)
                     ->live(onBlur: true)
                     ->extraInputAttributes([
                         'wire:keydown.enter.prevent' => '$wire.loadContractFromInput($event.target.value)',
@@ -149,12 +149,24 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
                         }
                     }),
                 Actions::make([
-                    InstallmentListPrintActions::compactPrint('printSummary', fn () => $this->downloadSummaryPdf()),
                     Action::make('printForm')
                         ->label('نموذج')
+                        ->icon('heroicon-o-printer')
                         ->color('info')
                         ->size(Size::Small)
                         ->action(fn () => $this->downloadContractFormPdf()),
+                    Action::make('printSummary')
+                        ->label('عقد بالكامل')
+                        ->icon('heroicon-o-printer')
+                        ->color('info')
+                        ->size(Size::Small)
+                        ->action(fn () => $this->downloadSummaryPdf()),
+                    Action::make('printSummaryWithoutInvoice')
+                        ->label('عقد بدون فاتورة')
+                        ->icon('heroicon-o-printer')
+                        ->color('info')
+                        ->size(Size::Small)
+                        ->action(fn () => $this->downloadSummaryPdf(includeInvoiceItems: false)),
                     Action::make('archive')
                         ->label('أرشيف')
                         ->color('primary')
@@ -165,10 +177,10 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
                         ->visible(fn (): bool => $this->contract !== null && (float) $this->contract->balance <= 0)
                         ->action(fn () => $this->archiveCurrentContract()),
                 ])
-                    ->columnSpan(2)
-                    ->extraAttributes(['class' => 'ins-compact-exports']),
+                    ->columnSpan(6)
+                    ->extraAttributes(['class' => 'ins-contract-print-actions']),
             ])
-            ->columns(6);
+            ->columns(12);
     }
 
     public function contractInfolist(Schema $schema): Schema
@@ -566,7 +578,7 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
         $this->resetTable();
     }
 
-    protected function downloadSummaryPdf(): mixed
+    protected function downloadSummaryPdf(bool $includeInvoiceItems = true): mixed
     {
         if (! $this->contract) {
             Notification::make()
@@ -583,7 +595,11 @@ class ContractReportPage extends Page implements HasActions, HasSchemas, HasTabl
             ->get();
 
         return PdfDownload::streamed(
-            app(InstallmentContractPdfService::class)->summaryReport($this->contract, $deductions),
+            app(InstallmentContractPdfService::class)->summaryReport(
+                $this->contract,
+                $deductions,
+                includeInvoiceItems: $includeInvoiceItems,
+            ),
         );
     }
 
