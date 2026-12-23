@@ -383,7 +383,7 @@ class RecordInstallmentDeduction extends Page implements HasSchemas, HasTable
                             $record,
                             $data['deduction_date'],
                             (float) $data['deducted_amount'],
-                            (int) $data['deduction_type_id'],
+                            $this->deductionTypeId($data['deduction_type_id']),
                             $data['notes'] ?? null,
                         );
 
@@ -535,7 +535,7 @@ class RecordInstallmentDeduction extends Page implements HasSchemas, HasTable
                 $contract,
                 $data['deduction_date'],
                 (float) $data['deducted_amount'],
-                (int) $data['deduction_type_id'],
+                $this->deductionTypeId($data['deduction_type_id']),
                 $data['notes'] ?? null,
             );
         } else {
@@ -543,7 +543,7 @@ class RecordInstallmentDeduction extends Page implements HasSchemas, HasTable
                 $contract,
                 $data['deduction_date'],
                 (float) $data['deducted_amount'],
-                (int) $data['deduction_type_id'],
+                $this->deductionTypeId($data['deduction_type_id']),
                 $data['notes'] ?? null,
             );
         }
@@ -738,5 +738,14 @@ class RecordInstallmentDeduction extends Page implements HasSchemas, HasTable
         $this->isCancelled = false;
         $this->statusMessage = null;
         $this->deductionData['installment_contract_id'] = null;
+    }
+
+    protected function deductionTypeId(mixed $value): int
+    {
+        if ($value instanceof InstallmentDeductionType) {
+            return $value->value;
+        }
+
+        return (int) $value;
     }
 }
