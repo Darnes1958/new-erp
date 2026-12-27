@@ -14,12 +14,27 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'company', 'warehouse_id', 'status', 'is_prog', 'avatar_path', 'empno', 'old_user_id'])]
+#[Fillable(['name', 'email', 'password', 'company', 'warehouse_id', 'status', 'is_prog', 'avatar_path', 'empno', 'old_user_id', 'city'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser, HasAvatar
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable;
+
+    public const DEFAULT_CITY = 'درنه';
+
+    protected $attributes = [
+        'city' => self::DEFAULT_CITY,
+    ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (User $user): void {
+            if ((! $user->exists || $user->isDirty('city')) && trim((string) $user->city) === '') {
+                $user->city = self::DEFAULT_CITY;
+            }
+        });
+    }
 
     /**
      * Users live on the central auth database, not the active company connection.

@@ -2,8 +2,10 @@
 
 namespace App\Filament\Admin\Resources\Users\Tables;
 
+use App\Filament\Admin\Resources\Users\UserResource;
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
@@ -14,6 +16,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class UsersTable
@@ -44,6 +47,10 @@ class UsersTable
                 TextColumn::make('email')
                     ->label('البريد')
                     ->searchable(),
+                TextColumn::make('city')
+                    ->label('المدينة')
+                    ->searchable()
+                    ->placeholder(\App\Models\User::DEFAULT_CITY),
                 TextColumn::make('roles.name')
                     ->label('الأدوار')
                     ->badge()
@@ -109,6 +116,62 @@ class UsersTable
                             ->send();
                     }),
                 DeleteAction::make()->iconButton(),
+            ])
+            ->toolbarActions([
+                BulkAction::make('editCity')
+                    ->label('تعديل المدينة')
+                    ->icon('heroicon-o-map-pin')
+                    ->modalHeading('تعديل مدينة المستخدمين المحددين')
+                    ->modalSubmitActionLabel('حفظ')
+                    ->deselectRecordsAfterCompletion()
+                    ->visible(fn (): bool => UserResource::canAccess())
+                    ->schema([
+                        TextInput::make('city')
+                            ->label('المدينة')
+                            ->default(User::DEFAULT_CITY)
+                            ->placeholder(User::DEFAULT_CITY)
+                            ->helperText('إذا تُرك الحقل فارغاً، سيتم تعيين المدينة إلى «درنه».')
+                            ->string()
+                            ->maxLength(100),
+                    ])
+                    ->action(function (Collection $records, array $data): void {
+                        $actor = Auth::user();
+                        abort_unless(
+                            $actor instanceof User
+                            && (int) $actor->status !== 0
+                            && UserResource::canAccess(),
+                            403,
+                        );
+
+                        $city = trim((string) ($data['city'] ?? ''));
+                        if ($city === '') {
+                            $city = User::DEFAULT_CITY;
+                        }
+
+                        $ids = $records->pluck('id')->unique()->values();
+                        $connection = (new User)->getConnectionName();
+
+                        DB::connection($connection)->transaction(function () use ($ids, $actor, $city): void {
+                            $users = User::query()
+                                ->whereKey($ids->all())
+                                ->where('company', $actor->company)
+                                ->where('is_prog', false)
+                                ->lockForUpdate()
+                                ->get();
+
+                            abort_unless($users->count() === $ids->count(), 403);
+
+                            foreach ($users as $user) {
+                                abort_unless(UserResource::canEdit($user), 403);
+                                $user->update(['city' => $city]);
+                            }
+                        });
+
+                        Notification::make()
+                            ->title('تم تعديل مدينة المستخدمين المحددين')
+                            ->success()
+                            ->send();
+                    }),
             ]);
     }
 }

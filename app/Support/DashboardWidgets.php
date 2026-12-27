@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Filament\Widgets\DashboardMessagesWidget;
 use App\Filament\Widgets\DashboardStatsWidget;
 use App\Filament\Widgets\PanelSwitcherWidget;
+use App\Filament\Widgets\WeatherDashboardWidget;
 use App\Filament\Widgets\WelcomeDashboardWidget;
 
 class DashboardWidgets
@@ -23,6 +24,8 @@ class DashboardWidgets
         if (PanelNavigation::hasMultiplePanels()) {
             $widgets[] = PanelSwitcherWidget::class;
         }
+
+        $widgets[] = WeatherDashboardWidget::class;
 
         return $widgets;
     }
