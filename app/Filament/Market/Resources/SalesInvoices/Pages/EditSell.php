@@ -8,6 +8,7 @@ use App\Models\CustomerReceipt;
 use App\Models\SalesInvoice;
 use App\Models\SalesInvoiceLineWork;
 use App\Services\Inventory\SalesInvoiceUpdateService;
+use App\Services\Payments\CustomerReceiptService;
 use App\Support\ProgrammingError;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
@@ -80,7 +81,20 @@ class EditSell extends Page implements HasSchemas, HasTable
             ->where('transaction_kind', 6)
             ->first();
 
-        $entryPaid = (float) ($entryReceipt?->amount ?? $this->invoice->amount_paid);
+        $receiptService = app(CustomerReceiptService::class);
+
+        if ($entryReceipt) {
+            $entryPaid = (float) $entryReceipt->amount;
+        } elseif (CustomerReceipt::query()
+            ->where('sales_invoice_id', $this->invoice->id)
+            ->whereIn('transaction_kind', $receiptService->invoiceCollectionKinds())
+            ->exists()) {
+            // Separate receipts are not part of the payment entered with the invoice.
+            $entryPaid = 0.0;
+        } else {
+            // Preserve payments recorded on legacy invoices without receipts.
+            $entryPaid = (float) $this->invoice->amount_paid;
+        }
 
         $this->work->update([
             'source_sales_invoice_id' => $this->invoice->id,
@@ -96,7 +110,7 @@ class EditSell extends Page implements HasSchemas, HasTable
             'discount' => $this->invoice->discount,
             'grand_total' => $this->invoice->grand_total,
             'amount_paid' => $entryPaid,
-            'balance' => (float) $this->invoice->grand_total - $entryPaid,
+            'balance' => $this->calculateDisplayBalance((float) $this->invoice->grand_total, $entryPaid),
             'notes' => $this->invoice->notes,
         ]);
 
@@ -121,6 +135,17 @@ class EditSell extends Page implements HasSchemas, HasTable
             'cash_box_id' => $entryReceipt?->cash_box_id,
             'bank_account_id' => $entryReceipt?->bank_account_id,
         ]);
+    }
+
+    protected function calculateDisplayBalance(float $grandTotal, float $entryPaid): float
+    {
+        $otherPaid = app(CustomerReceiptService::class)->paidForSalesInvoice(
+            (int) $this->invoice->id,
+            $this->invoice->getConnectionName(),
+            excludeEntryReceipt: true,
+        );
+
+        return $grandTotal - $entryPaid - $otherPaid;
     }
 
     public function storeInvoice(): void

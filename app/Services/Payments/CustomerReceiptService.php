@@ -90,6 +90,41 @@ class CustomerReceiptService
         return $data;
     }
 
+    /** Legacy converted receipts of type 9 record payments made with the invoice. */
+    public const LEGACY_INVOICE_COLLECTION = 9;
+
+    public const LEGACY_RETURN_NOTE = 'فاتورة ترجيع مبيعات';
+
+    /** @return list<int> */
+    public function invoiceCollectionKinds(): array
+    {
+        return [...$this->collectionKinds(), self::LEGACY_INVOICE_COLLECTION];
+    }
+
+    public function paidForSalesInvoice(int $salesInvoiceId, ?string $connection = null, bool $excludeEntryReceipt = false): float
+    {
+        $query = fn () => ($connection !== null ? CustomerReceipt::on($connection) : CustomerReceipt::query())
+            ->where('sales_invoice_id', $salesInvoiceId)
+            ->when($excludeEntryReceipt, fn ($q) => $q->where('transaction_kind', '<>', ReceiptTransactionKind::WithInvoiceCollection->value));
+
+        // Cancelling a receipt deletes it, so only active receipts remain.
+        $collected = (float) $query()
+            ->whereIn('transaction_kind', $this->invoiceCollectionKinds())
+            ->sum('amount');
+
+        $paidOut = (float) $query()
+            ->whereIn('transaction_kind', $this->paymentKinds())
+            ->where(function ($q): void {
+                // Legacy converted return records did not reduce the invoice's recorded payment.
+                $q->where('transaction_kind', '<>', ReceiptTransactionKind::WithInvoicePayment->value)
+                    ->orWhereNull('notes')
+                    ->orWhere('notes', 'not like', self::LEGACY_RETURN_NOTE.'%');
+            })
+            ->sum('amount');
+
+        return round($collected - $paidOut, 3);
+    }
+
     public function syncSalesInvoice(?int $salesInvoiceId): void
     {
         if (! $salesInvoiceId) {
@@ -102,17 +137,7 @@ class CustomerReceiptService
             return;
         }
 
-        $collected = (float) CustomerReceipt::query()
-            ->where('sales_invoice_id', $salesInvoiceId)
-            ->whereIn('transaction_kind', $this->collectionKinds())
-            ->sum('amount');
-
-        $paidOut = (float) CustomerReceipt::query()
-            ->where('sales_invoice_id', $salesInvoiceId)
-            ->whereIn('transaction_kind', $this->paymentKinds())
-            ->sum('amount');
-
-        $paid = $collected - $paidOut;
+        $paid = $this->paidForSalesInvoice($salesInvoiceId, $invoice->getConnectionName());
 
         $invoice->forceFill([
             'amount_paid' => $paid,

@@ -7,6 +7,7 @@ use App\Models\CustomerReceipt;
 use App\Models\SalesInvoice;
 use App\Models\StockMovement;
 use App\Services\Installments\InstallmentContractService;
+use App\Services\Payments\CustomerReceiptService;
 use App\Services\SystemOperationLogger;
 use App\Support\SystemOperationContext;
 use App\Support\SystemOperationType;
@@ -98,7 +99,20 @@ class SalesInvoiceFieldUpdateService
 
         DB::connection($invoice->getConnectionName())->transaction(function () use ($invoice, $extraCost, $discount, &$error): void {
             $locked = $this->lockInvoice($invoice);
-            $paid = (float) $locked->amount_paid;
+            $receiptService = app(CustomerReceiptService::class);
+            $hasReceipts = $locked->receipts()->exists();
+            $legacyReturnsOnly = $hasReceipts
+                && ! $locked->receipts()
+                    ->where(function ($query): void {
+                        $query->where('transaction_kind', '<>', 5)
+                            ->orWhereNull('notes')
+                            ->orWhere('notes', 'not like', CustomerReceiptService::LEGACY_RETURN_NOTE.'%');
+                    })
+                    ->exists();
+
+            $paid = $hasReceipts && ! $legacyReturnsOnly
+                ? $receiptService->paidForSalesInvoice((int) $locked->id, $locked->getConnectionName())
+                : (float) $locked->amount_paid;
             $subtotal = (float) $locked->lines()->sum('line_total');
             $nextExtraCost = $extraCost ?? (float) $locked->extra_cost;
             $nextDiscount = $discount ?? (float) $locked->discount;
@@ -137,6 +151,7 @@ class SalesInvoiceFieldUpdateService
                 'discount' => $nextDiscount,
                 'difference_amount' => $differenceAmount,
                 'grand_total' => $grandTotal,
+                'amount_paid' => $paid,
                 'balance' => $nextBalance,
             ]);
 

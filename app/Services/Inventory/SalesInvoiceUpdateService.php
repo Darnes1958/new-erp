@@ -73,10 +73,17 @@ class SalesInvoiceUpdateService
             }
         }
 
+        $otherPaid = app(CustomerReceiptService::class)->paidForSalesInvoice(
+            (int) $invoice->id,
+            $invoice->getConnectionName(),
+            excludeEntryReceipt: true,
+        );
+        $expectedBalance = (float) $work->grand_total - max(0, (float) $work->amount_paid) - $otherPaid;
+
         $contractError = app(InstallmentContractService::class)->validateSalesInvoiceUpdate(
             $invoice,
             (float) $work->grand_total,
-            (float) $work->balance,
+            $expectedBalance,
         );
 
         if ($contractError !== null) {
@@ -94,6 +101,11 @@ class SalesInvoiceUpdateService
             $originalLines,
             $keptSourceIds,
         ): void {
+            SalesInvoice::on($invoice->getConnectionName())
+                ->whereKey($invoice->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             foreach ($originalLines as $originalLine) {
                 if ($keptSourceIds->contains($originalLine->id)) {
                     continue;
@@ -136,6 +148,8 @@ class SalesInvoiceUpdateService
 
             $invoice->refresh();
 
+            $paid = app(CustomerReceiptService::class)->paidForSalesInvoice((int) $invoice->id, $invoice->getConnectionName());
+
             $invoice->update([
                 'invoice_date' => $work->invoice_date,
                 'customer_id' => $work->customer_id,
@@ -148,10 +162,12 @@ class SalesInvoiceUpdateService
                 'difference_amount' => (float) $work->difference_amount,
                 'discount' => (float) $work->discount,
                 'grand_total' => (float) $work->grand_total,
-                'amount_paid' => (float) $work->amount_paid,
-                'balance' => (float) $work->balance,
+                'amount_paid' => $paid,
+                'balance' => (float) $work->grand_total - $paid,
                 'notes' => $work->notes,
             ]);
+
+            app(CustomerReceiptService::class)->syncSalesInvoice((int) $invoice->id);
 
             app(InstallmentContractService::class)->syncFromSalesInvoice($invoice->refresh());
 

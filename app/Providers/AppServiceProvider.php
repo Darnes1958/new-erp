@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Filament\Market\Widgets\DailyMovement\Detail\SalesTableWidget;
+use App\Filament\Market\Widgets\DailyMovement\Summary\SalesSummaryTableWidget;
 use App\Http\Responses\MarketPanelLoginResponse;
 use App\Models\InstallmentCancelledContract;
 use App\Models\InstallmentCancelledDeduction;
@@ -19,12 +21,14 @@ use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContrac
 use Filament\Schemas\Schema;
 use Filament\Support\Facades\FilamentView;
 use Filament\Tables\Table;
+use Filament\Tables\View\TablesRenderHook;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Number;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 use Spatie\Browsershot\Browsershot;
 use Spatie\LaravelPdf\Facades\Pdf;
 
@@ -150,6 +154,29 @@ class AppServiceProvider extends ServiceProvider
                     </div>
                 BLADE
             ),
+        );
+
+        FilamentView::registerRenderHook(
+            TablesRenderHook::TOOLBAR_AFTER,
+            function (): string {
+                $livewire = Livewire::current();
+
+                if (! ($livewire instanceof SalesTableWidget) && ! ($livewire instanceof SalesSummaryTableWidget)) {
+                    return '';
+                }
+
+                return view('filament.market.widgets.sales-payment-filter', [
+                    'salesPaymentFilter' => $livewire->salesPaymentFilter,
+                    'totals' => $livewire->getSalesPaymentTotals(),
+                    'salesPrintAction' => $livewire instanceof SalesSummaryTableWidget
+                        ? 'printSalesSummaryPdf'
+                        : 'printSalesDetailPdf',
+                ])->render();
+            },
+            scopes: [
+                SalesTableWidget::class,
+                SalesSummaryTableWidget::class,
+            ],
         );
 
         FilamentView::registerRenderHook(
