@@ -8,10 +8,13 @@ use App\Models\InstallmentContractArchive;
 use App\Models\InstallmentDeductionArchive;
 use App\Models\InstallmentSurplus;
 use App\Models\InstallmentSuspended;
+use App\Services\Installments\ArchivedInstallmentDeductionService;
 use App\Services\Installments\InstallmentContractArchiveService;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
@@ -294,7 +297,99 @@ class ArchiveContractReportPage extends Page implements HasActions, HasSchemas, 
             ])
             ->defaultSort('sequence')
             ->emptyStateHeading('لا توجد خصومات لهذا العقد')
-            ->striped();
+            ->striped()
+            ->recordActions([
+                Action::make('editArchivedDeduction')
+                    ->label('تعديل')
+                    ->icon('heroicon-o-pencil')
+                    ->iconButton()
+                    ->tooltip('تعديل القسط')
+                    ->color('info')
+                    ->visible(fn (): bool => ArchivedInstallmentDeductionService::allowed())
+                    ->authorize(fn (): bool => ArchivedInstallmentDeductionService::allowed())
+                    ->fillForm(fn (InstallmentDeductionArchive $record): array => [
+                        'deduction_date' => $record->deduction_date,
+                        'deducted_amount' => $record->deducted_amount,
+                        'notes' => $record->notes,
+                        'deduction_type_id' => $record->deduction_type_id,
+                    ])
+                    ->schema([
+                        Radio::make('deduction_type_id')
+                            ->label('طريقة الدفع')
+                            ->options(InstallmentDeductionType::class)
+                            ->inline()
+                            ->required(),
+                        DatePicker::make('deduction_date')
+                            ->label('تاريخ الخصم')
+                            ->required(),
+                        TextInput::make('deducted_amount')
+                            ->label('القسط')
+                            ->numeric()
+                            ->minValue(0.001)
+                            ->step(0.001)
+                            ->required(),
+                        TextInput::make('notes')
+                            ->label('ملاحظات')
+                            ->maxLength(255)
+                            ->columnSpanFull(),
+                    ])
+                    ->modalHeading('تعديل قسط من الأرشيف')
+                    ->modalSubmitActionLabel('حفظ')
+                    ->action(function (array $data, InstallmentDeductionArchive $record, Action $action): void {
+                        abort_unless(ArchivedInstallmentDeductionService::allowed(), 403);
+
+                        try {
+                            app(ArchivedInstallmentDeductionService::class)->update((int) $this->contractId, (int) $record->getKey(), $data);
+                        } catch (ValidationException $exception) {
+                            Notification::make()
+                                ->title(collect($exception->errors())->flatten()->first() ?? 'تعذر تعديل القسط')
+                                ->danger()
+                                ->send();
+                            $action->halt();
+                        }
+
+                        $this->refreshArchive();
+                        Notification::make()->title('تم تعديل القسط')->success()->send();
+                    }),
+                Action::make('cancelArchivedDeduction')
+                    ->label('إلغاء القسط')
+                    ->icon('heroicon-o-trash')
+                    ->iconButton()
+                    ->tooltip('إلغاء القسط')
+                    ->color('danger')
+                    ->visible(fn (): bool => ArchivedInstallmentDeductionService::allowed())
+                    ->authorize(fn (): bool => ArchivedInstallmentDeductionService::allowed())
+                    ->requiresConfirmation()
+                    ->modalHeading('إلغاء قسط من الأرشيف')
+                    ->modalDescription('سيتم حذف هذا القسط من العقد المؤرشف وإعادة قيمته إلى المبلغ المتبقي على العقد.')
+                    ->modalSubmitActionLabel('إلغاء القسط')
+                    ->modalCancelActionLabel('تراجع')
+                    ->action(function (InstallmentDeductionArchive $record, Action $action): void {
+                        abort_unless(ArchivedInstallmentDeductionService::allowed(), 403);
+
+                        try {
+                            app(ArchivedInstallmentDeductionService::class)->cancel((int) $this->contractId, (int) $record->getKey());
+                        } catch (ValidationException $exception) {
+                            Notification::make()
+                                ->title(collect($exception->errors())->flatten()->first() ?? 'تعذر إلغاء القسط')
+                                ->danger()
+                                ->send();
+                            $action->halt();
+                        }
+
+                        $this->refreshArchive();
+                        Notification::make()->title('تم إلغاء القسط')->success()->send();
+                    }),
+            ]);
+    }
+
+    protected function refreshArchive(): void
+    {
+        $this->archive = InstallmentContractArchive::query()
+            ->with(['customer', 'installmentBank', 'surpluses'])
+            ->find($this->contractId);
+
+        $this->flushCachedTableRecords();
     }
 
     public function viewSurplusesAction(): Action

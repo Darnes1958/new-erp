@@ -23,6 +23,7 @@ use Filament\Notifications\Notification;
 use Filament\Support\Enums\IconSize;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\Indicator as FilterIndicator;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -107,6 +108,42 @@ class InstallmentContractsTable
                         return $field
                             ->disabled(blank($payrollId))
                             ->placeholder(blank($payrollId) ? 'اختر المصرف التجميعي أولاً' : 'الكل');
+                    }),
+                Filter::make('contract_start')
+                    ->label('تاريخ العقد')
+                    ->schema([
+                        DatePicker::make('date_from')
+                            ->label('تاريخ العقد من'),
+                        DatePicker::make('date_to')
+                            ->label('تاريخ العقد إلى'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $column = $query->getModel()->qualifyColumn('contract_start');
+
+                        return $query
+                            ->when(
+                                $data['date_from'] ?? null,
+                                fn (Builder $query, $date): Builder => $query->whereDate($column, '>=', Carbon::parse($date)->toDateString()),
+                            )
+                            ->when(
+                                $data['date_to'] ?? null,
+                                fn (Builder $query, $date): Builder => $query->whereDate($column, '<=', Carbon::parse($date)->toDateString()),
+                            );
+                    })
+                    ->indicateUsing(function (array $data): array {
+                        $indicators = [];
+
+                        if (filled($data['date_from'] ?? null)) {
+                            $indicators[] = FilterIndicator::make('تاريخ العقد من '."\u{2066}".Carbon::parse($data['date_from'])->format('Y-m-d')."\u{2069}")
+                                ->removeField('date_from');
+                        }
+
+                        if (filled($data['date_to'] ?? null)) {
+                            $indicators[] = FilterIndicator::make('تاريخ العقد إلى '."\u{2066}".Carbon::parse($data['date_to'])->format('Y-m-d')."\u{2069}")
+                                ->removeField('date_to');
+                        }
+
+                        return $indicators;
                     }),
                 Filter::make('paid_off')
                     ->label('المسددة')
