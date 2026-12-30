@@ -104,7 +104,7 @@ class EditInstallmentContract extends Page implements HasSchemas
                                     ->live()
                                     ->relationship(
                                         name: 'salesInvoice',
-                                        titleAttribute: 'id',
+                                        titleAttribute: 'invoice_number',
                                         modifyQueryUsing: fn (Builder $query) => InstallmentContractService::constrainEligibleSalesInvoices($query, $currentInvoiceId),
                                     )
                                     ->getSearchResultsUsing(

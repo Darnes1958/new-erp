@@ -90,7 +90,10 @@ class SalesInvoiceUpdateService
             return $contractError;
         }
 
+        $numberChange = null;
+
         DB::connection($invoice->getConnectionName())->transaction(function () use (
+            &$numberChange,
             $invoice,
             $work,
             $workLines,
@@ -101,10 +104,14 @@ class SalesInvoiceUpdateService
             $originalLines,
             $keptSourceIds,
         ): void {
-            SalesInvoice::on($invoice->getConnectionName())
+            $locked = SalesInvoice::on($invoice->getConnectionName())
                 ->whereKey($invoice->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            $invoice->refresh();
+            InvoiceNumberService::applyChange($invoice, $work->invoice_number);
+            $numberChange = InvoiceNumberService::changeDetails((int) $locked->invoice_number, (int) $invoice->invoice_number);
 
             foreach ($originalLines as $originalLine) {
                 if ($keptSourceIds->contains($originalLine->id)) {
@@ -115,7 +122,7 @@ class SalesInvoiceUpdateService
                     $originalLine,
                     (int) $invoice->warehouse_id,
                     movementDate: $work->invoice_date,
-                    notes: 'حذف سطر من فاتورة مبيعات رقم '.(string) $invoice->id,
+                    notes: 'حذف سطر من فاتورة مبيعات رقم '.(string) $invoice->invoice_number,
                 );
 
                 $originalLine->delete();
@@ -177,6 +184,7 @@ class SalesInvoiceUpdateService
 
             $work->update([
                 'source_sales_invoice_id' => null,
+                'invoice_number' => null,
                 'lines_subtotal' => 0,
                 'extra_cost' => 0,
                 'rate_markup' => 0,
@@ -196,6 +204,7 @@ class SalesInvoiceUpdateService
             SystemOperationType::SALE,
             $invoice->id,
             SystemOperationContext::customer($invoice->customer_id ? (int) $invoice->customer_id : null),
+            details: $numberChange,
         );
 
         return null;
@@ -238,7 +247,7 @@ class SalesInvoiceUpdateService
                 $originalLine,
                 (int) $invoice->warehouse_id,
                 movementDate: $work->invoice_date,
-                notes: 'تعديل سطر فاتورة مبيعات رقم '.(string) $invoice->id,
+                notes: 'تعديل سطر فاتورة مبيعات رقم '.(string) $invoice->invoice_number,
             );
         }
 
@@ -332,7 +341,7 @@ class SalesInvoiceUpdateService
             'warehouse_id' => $work->warehouse_id,
             'cash_box_id' => $cashBoxId,
             'bank_account_id' => $bankAccountId,
-            'notes' => 'فاتورة مبيعات رقم '.(string) $invoice->id,
+            'notes' => 'فاتورة مبيعات رقم '.(string) $invoice->invoice_number,
         ];
 
         if ($receipt) {

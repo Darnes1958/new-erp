@@ -2,6 +2,7 @@
 
 namespace App\Services\Conversion;
 
+use App\Support\Conversion\LegacyInvoiceNumberGuard;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -49,6 +50,12 @@ class CompanyDataConverter
     public function convert(bool $fresh = false, ?array $only = null): void
     {
         $this->assertConnections();
+
+        foreach (['purchases' => 'buys', 'sales' => 'sells'] as $step => $table) {
+            if (($only === null || in_array($step, $only, true)) && Schema::connection($this->source)->hasTable($table)) {
+                LegacyInvoiceNumberGuard::assertUnique($this->source, $table, $this->invoiceNumberColumn($table));
+            }
+        }
 
         if ($fresh) {
             $this->clearTarget();
@@ -464,10 +471,22 @@ class CompanyDataConverter
         ])->all());
     }
 
+    /**
+     * Legacy ERP sells/buys tables usually have no order_id column; id is the invoice number there.
+     * The order_id column of the acc_trans view belongs to receipts and is not used.
+     */
+    protected function invoiceNumberColumn(string $table): string
+    {
+        return Schema::connection($this->source)->hasColumn($table, 'order_id') ? 'order_id' : 'id';
+    }
+
     protected function convertPurchases(): void
     {
+        $numberColumn = $this->invoiceNumberColumn('buys');
+
         $invoices = $this->sourceQuery('buys')->map(fn ($row) => [
             'id' => (int) $row->id,
+            'invoice_number' => LegacyInvoiceNumberGuard::value($row->{$numberColumn}, "buys.{$numberColumn}"),
             'invoice_date' => $row->order_date,
             'supplier_id' => $row->supplier_id,
             'payment_method_id' => (int) $row->price_type_id,
@@ -562,8 +581,11 @@ class CompanyDataConverter
 
     protected function convertSales(): void
     {
+        $numberColumn = $this->invoiceNumberColumn('sells');
+
         $invoices = $this->sourceQuery('sells')->map(fn ($row) => [
             'id' => (int) $row->id,
+            'invoice_number' => LegacyInvoiceNumberGuard::value($row->{$numberColumn}, "sells.{$numberColumn}"),
             'invoice_date' => $row->order_date,
             'customer_id' => $row->customer_id,
             'payment_method_id' => (int) $row->price_type_id,

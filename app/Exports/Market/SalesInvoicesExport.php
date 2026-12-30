@@ -49,7 +49,7 @@ class SalesInvoicesExport implements FromCollection, WithEvents, WithHeadings, W
     public function map($row): array
     {
         $mapped = [
-            (string) $row->id,
+            (string) $row->invoice_number,
             $row->invoice_date?->format('Y-m-d'),
             Utf8Text::clean($row->customer?->name),
             Utf8Text::clean($row->paymentMethod?->name),
@@ -73,7 +73,7 @@ class SalesInvoicesExport implements FromCollection, WithEvents, WithHeadings, W
 
     public function headings(): array
     {
-        $headers = ['الرقم', 'التاريخ', 'الزبون', 'طريقة الدفع', 'إجمالي البنود', 'تكاليف إضافية', 'خصم', 'فرق عملة', 'الإجمالي', 'المدفوع', 'الباقي'];
+        $headers = ['رقم الفاتورة', 'التاريخ', 'الزبون', 'طريقة الدفع', 'إجمالي البنود', 'تكاليف إضافية', 'خصم', 'فرق عملة', 'الإجمالي', 'المدفوع', 'الباقي'];
 
         if ($this->meta['showProfit']) {
             $headers[] = 'الربح';

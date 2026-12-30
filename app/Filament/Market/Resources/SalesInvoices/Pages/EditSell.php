@@ -56,7 +56,7 @@ class EditSell extends Page implements HasSchemas, HasTable
 
     public function getHeading(): string
     {
-        return 'تعديل فاتورة مبيعات رقم '.(string) $this->invoice->id;
+        return 'تعديل فاتورة مبيعات رقم '.(string) $this->invoice->invoice_number;
     }
 
     public function mount(int|string $record): void
@@ -98,6 +98,7 @@ class EditSell extends Page implements HasSchemas, HasTable
 
         $this->work->update([
             'source_sales_invoice_id' => $this->invoice->id,
+            'invoice_number' => $this->invoice->invoice_number,
             'invoice_date' => $this->invoice->invoice_date,
             'customer_id' => $this->invoice->customer_id,
             'payment_method_id' => $this->invoice->payment_method_id,
@@ -157,6 +158,10 @@ class EditSell extends Page implements HasSchemas, HasTable
     {
         $this->work->refresh();
         $this->refreshPaymentTotals();
+
+        if (! $this->assertDraftInvoiceNumber()) {
+            return;
+        }
 
         if ($this->work->customer_id === null) {
             Notification::make()->title('يجب ادخال الزبون')->warning()->send();
@@ -226,6 +231,10 @@ class EditSell extends Page implements HasSchemas, HasTable
                 $bankAccountId,
             );
         } catch (Throwable $exception) {
+            if ($this->handleDuplicateInvoiceNumber($exception)) {
+                return;
+            }
+
             ProgrammingError::notify($exception);
 
             return;

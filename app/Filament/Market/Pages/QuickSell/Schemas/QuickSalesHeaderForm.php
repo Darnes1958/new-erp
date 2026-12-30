@@ -3,6 +3,7 @@
 namespace App\Filament\Market\Pages\QuickSell\Schemas;
 
 use App\Models\SalesInvoiceLineWork;
+use App\Filament\Market\Support\InvoiceNumberField;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -21,6 +22,7 @@ class QuickSalesHeaderForm
             ->components([
                 Hidden::make('customer_id')
                     ->default(1),
+                InvoiceNumberField::header($page),
                 DatePicker::make('invoice_date')
                     ->id('invoice_date')
                     ->label('التاريخ')

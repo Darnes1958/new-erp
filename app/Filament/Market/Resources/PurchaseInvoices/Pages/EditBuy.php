@@ -53,7 +53,7 @@ class EditBuy extends Page implements HasSchemas, HasTable
 
     public function getHeading(): string
     {
-        return 'تعديل فاتورة مشتريات رقم '.(string) $this->invoice->id;
+        return 'تعديل فاتورة مشتريات رقم '.(string) $this->invoice->invoice_number;
     }
 
     public function mount(int|string $record): void
@@ -84,6 +84,7 @@ class EditBuy extends Page implements HasSchemas, HasTable
 
         $this->work->update([
             'source_purchase_invoice_id' => $this->invoice->id,
+            'invoice_number' => $this->invoice->invoice_number,
             'invoice_date' => $this->invoice->invoice_date,
             'supplier_id' => $this->invoice->supplier_id,
             'payment_method_id' => $this->invoice->payment_method_id,
@@ -126,6 +127,10 @@ class EditBuy extends Page implements HasSchemas, HasTable
     public function updateInvoice(): void
     {
         $this->work->refresh();
+
+        if (! $this->assertDraftInvoiceNumber()) {
+            return;
+        }
 
         if ($this->work->supplier_id === null) {
             Notification::make()->title('يجب ادخال المورد')->warning()->send();
@@ -174,13 +179,21 @@ class EditBuy extends Page implements HasSchemas, HasTable
             ->where('purchase_invoice_work_id', Auth::id())
             ->get();
 
-        $error = app(PurchaseInvoiceUpdateService::class)->updateFromWork(
-            $this->invoice->fresh(),
-            $this->work,
-            $lines,
-            $cashBoxId,
-            $bankAccountId,
-        );
+        try {
+            $error = app(PurchaseInvoiceUpdateService::class)->updateFromWork(
+                $this->invoice->fresh(),
+                $this->work,
+                $lines,
+                $cashBoxId,
+                $bankAccountId,
+            );
+        } catch (\Throwable $exception) {
+            if ($this->handleDuplicateInvoiceNumber($exception)) {
+                return;
+            }
+
+            throw $exception;
+        }
 
         if ($error !== null) {
             Notification::make()->title($error)->warning()->send();

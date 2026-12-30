@@ -5,6 +5,7 @@ namespace App\Filament\Market\Pages\InpSell\Schemas;
 use App\Models\Customer;
 use App\Models\Warehouse;
 use App\Support\CompanySettings;
+use App\Filament\Market\Support\InvoiceNumberField;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -24,6 +25,7 @@ class SalesHeaderForm
             ->statePath('headerData')
             ->columns(8)
             ->components([
+                InvoiceNumberField::header($page),
                 DatePicker::make('invoice_date')
                     ->id('invoice_date')
                     ->autofocus()

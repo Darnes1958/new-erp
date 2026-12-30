@@ -27,7 +27,7 @@ class SalesTableWidget extends BaseDailyMovementTableWidget
             ->query(fn () => $this->filteredSalesQuery())
             ->heading($this->sectionHeading('فواتير المبيعات', 'text-danger-600'))
             ->columns([
-                TextColumn::make('id')
+                TextColumn::make('invoice_number')
                     ->label('رقم الفاتورة'),
                 TextColumn::make('invoice_date')
                     ->label('التاريخ')

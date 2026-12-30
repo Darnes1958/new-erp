@@ -81,6 +81,7 @@ $paymentMethodId = (int) ($db->table('payment_methods')->where('code', 'cash')->
 $now = now();
 
 $openingInvoiceId = $db->table('purchase_invoices')->insertGetId([
+    'invoice_number' => (int) $db->table('purchase_invoices')->max('invoice_number') + 1,
     'invoice_date' => '2000-01-01',
     'supplier_id' => null,
     'payment_method_id' => $paymentMethodId,

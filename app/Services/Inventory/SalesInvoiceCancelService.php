@@ -34,7 +34,7 @@ class SalesInvoiceCancelService
                     $line,
                     $warehouseId,
                     movementDate: $invoice->invoice_date,
-                    notes: 'إلغاء فاتورة مبيعات رقم '.(string) $invoiceId,
+                    notes: 'إلغاء فاتورة مبيعات رقم '.(string) $invoice->invoice_number,
                 );
 
                 $line->delete();
@@ -59,6 +59,7 @@ class SalesInvoiceCancelService
                 SystemOperationType::SALE,
                 $invoiceId,
                 SystemOperationContext::customer($customerId),
+                details: 'رقم الفاتورة: '.$invoice->invoice_number,
             );
         });
     }

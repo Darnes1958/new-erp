@@ -74,6 +74,7 @@ class InpBuy extends Page implements HasSchemas, HasTable
             ]);
         }
 
+        $this->prepareDraftInvoiceNumber();
         $this->headerForm->fill($this->work->toArray());
         $this->lineForm->fill([]);
         $this->storeForm->fill([]);
@@ -85,6 +86,10 @@ class InpBuy extends Page implements HasSchemas, HasTable
 
         $this->refreshPaymentTotals();
         $this->work->refresh();
+
+        if (! $this->assertDraftInvoiceNumber()) {
+            return;
+        }
 
         if ($this->work->supplier_id === null) {
             Notification::make()->title('يجب ادخال المورد')->warning()->send();
@@ -153,82 +158,91 @@ class InpBuy extends Page implements HasSchemas, HasTable
             }
         }
 
-        DB::connection($this->work->getConnectionName())->transaction(function () use (
-            $inventory,
-            $lines,
-            $warehouseId,
-            $cashBoxId,
-            $bankAccountId,
-        ): void {
-            $netTotal = (float) $this->work->lines_subtotal - (float) $this->work->discount;
-            $amountPaid = (float) $this->work->amount_paid;
+        try {
+            DB::connection($this->work->getConnectionName())->transaction(function () use (
+                $inventory,
+                $lines,
+                $warehouseId,
+                $cashBoxId,
+                $bankAccountId,
+            ): void {
+                $netTotal = (float) $this->work->lines_subtotal - (float) $this->work->discount;
+                $amountPaid = (float) $this->work->amount_paid;
 
-            $invoice = PurchaseInvoice::query()->create([
-                'invoice_date' => $this->work->invoice_date,
-                'supplier_id' => $this->work->supplier_id,
-                'payment_method_id' => $this->work->payment_method_id,
-                'warehouse_id' => $warehouseId,
-                'lines_subtotal' => $this->work->lines_subtotal,
-                'discount' => $this->work->discount,
-                'amount_paid' => $amountPaid,
-                'balance' => $netTotal - $amountPaid,
-                'notes' => $this->work->notes,
-                'created_by' => Auth::id(),
-            ]);
-
-            foreach ($lines as $line) {
-                PurchaseInvoiceLine::query()->create([
-                    'purchase_invoice_id' => $invoice->id,
-                    'item_id' => $line->item_id,
-                    'barcode' => $line->barcode,
-                    'qty_primary' => $line->qty_primary,
-                    'qty_secondary' => $line->qty_secondary,
-                    'unit_cost_primary' => $line->unit_cost_primary,
-                    'line_cost_total' => $line->line_cost_total,
-                    'remaining_qty_primary' => $line->qty_primary,
-                    'remaining_qty_secondary' => $line->qty_secondary,
-                    'expiry_date' => $line->expiry_date,
-                    'created_by' => Auth::id(),
-                ]);
-
-                $inventory->applyPurchaseLine(
-                    (int) $line->item_id,
-                    (int) $warehouseId,
-                    (float) $line->qty_primary,
-                    (float) $line->qty_secondary,
-                    (int) $this->work->payment_method_id,
-                    (float) $line->unit_cost_primary,
-                    referenceType: PurchaseInvoice::class,
-                    referenceId: $invoice->id,
-                    movementDate: $this->work->invoice_date,
-                    notes: 'فاتورة مشتريات رقم '.(string) $invoice->id,
-                );
-            }
-
-            if ($amountPaid > 0) {
-                SupplierPayment::query()->create([
-                    'payment_date' => $this->work->invoice_date,
+                $invoice = PurchaseInvoice::query()->create([
+                    'invoice_number' => $this->work->invoice_number,
+                    'invoice_date' => $this->work->invoice_date,
                     'supplier_id' => $this->work->supplier_id,
-                    'purchase_invoice_id' => $invoice->id,
                     'payment_method_id' => $this->work->payment_method_id,
-                    'transaction_kind' => 5,
-                    'flow_direction' => 1,
-                    'amount' => $amountPaid,
                     'warehouse_id' => $warehouseId,
-                    'cash_box_id' => $cashBoxId,
-                    'bank_account_id' => $bankAccountId,
-                    'notes' => 'فاتورة مشتريات رقم '.(string) $invoice->id,
+                    'lines_subtotal' => $this->work->lines_subtotal,
+                    'discount' => $this->work->discount,
+                    'amount_paid' => $amountPaid,
+                    'balance' => $netTotal - $amountPaid,
+                    'notes' => $this->work->notes,
                     'created_by' => Auth::id(),
                 ]);
+
+                foreach ($lines as $line) {
+                    PurchaseInvoiceLine::query()->create([
+                        'purchase_invoice_id' => $invoice->id,
+                        'item_id' => $line->item_id,
+                        'barcode' => $line->barcode,
+                        'qty_primary' => $line->qty_primary,
+                        'qty_secondary' => $line->qty_secondary,
+                        'unit_cost_primary' => $line->unit_cost_primary,
+                        'line_cost_total' => $line->line_cost_total,
+                        'remaining_qty_primary' => $line->qty_primary,
+                        'remaining_qty_secondary' => $line->qty_secondary,
+                        'expiry_date' => $line->expiry_date,
+                        'created_by' => Auth::id(),
+                    ]);
+
+                    $inventory->applyPurchaseLine(
+                        (int) $line->item_id,
+                        (int) $warehouseId,
+                        (float) $line->qty_primary,
+                        (float) $line->qty_secondary,
+                        (int) $this->work->payment_method_id,
+                        (float) $line->unit_cost_primary,
+                        referenceType: PurchaseInvoice::class,
+                        referenceId: $invoice->id,
+                        movementDate: $this->work->invoice_date,
+                        notes: 'فاتورة مشتريات رقم '.(string) $invoice->invoice_number,
+                    );
+                }
+
+                if ($amountPaid > 0) {
+                    SupplierPayment::query()->create([
+                        'payment_date' => $this->work->invoice_date,
+                        'supplier_id' => $this->work->supplier_id,
+                        'purchase_invoice_id' => $invoice->id,
+                        'payment_method_id' => $this->work->payment_method_id,
+                        'transaction_kind' => 5,
+                        'flow_direction' => 1,
+                        'amount' => $amountPaid,
+                        'warehouse_id' => $warehouseId,
+                        'cash_box_id' => $cashBoxId,
+                        'bank_account_id' => $bankAccountId,
+                        'notes' => 'فاتورة مشتريات رقم '.(string) $invoice->invoice_number,
+                        'created_by' => Auth::id(),
+                    ]);
+                }
+
+                $invoice->refresh();
+                $invoice->recalculateTotals();
+
+                PurchaseInvoiceLineWork::query()
+                    ->where('purchase_invoice_work_id', Auth::id())
+                    ->delete();
+            });
+        } catch (\Throwable $exception) {
+            if ($this->handleDuplicateInvoiceNumber($exception)) {
+                return;
             }
 
-            $invoice->refresh();
-            $invoice->recalculateTotals();
-
-            PurchaseInvoiceLineWork::query()
-                ->where('purchase_invoice_work_id', Auth::id())
-                ->delete();
-        });
+            throw $exception;
+        }
 
         $this->work->fill([
             'lines_subtotal' => 0,
@@ -243,6 +257,7 @@ class InpBuy extends Page implements HasSchemas, HasTable
         ])->save();
 
         $this->work->refresh();
+        $this->prepareDraftInvoiceNumber();
         $this->headerForm->fill($this->work->toArray());
         $this->lineForm->fill([]);
         $this->storeForm->fill([]);
@@ -272,6 +287,7 @@ class InpBuy extends Page implements HasSchemas, HasTable
             ->delete();
 
         $this->work->refresh();
+        $this->prepareDraftInvoiceNumber();
         $this->headerForm->fill($this->work->toArray());
         $this->lineForm->fill([]);
 

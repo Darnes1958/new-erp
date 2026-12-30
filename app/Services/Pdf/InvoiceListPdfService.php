@@ -34,7 +34,7 @@ class InvoiceListPdfService
         $mappedRows = $rows->map(function (SalesInvoice $invoice) use ($meta): array {
             $row = [
                 $invoice->customer?->name ?? '—',
-                (string) $invoice->id,
+                (string) $invoice->invoice_number,
                 $invoice->invoice_date?->format('Y-m-d') ?? '—',
                 ErpNumber::money($invoice->lines_subtotal),
                 ErpNumber::money($invoice->extra_cost),
@@ -103,7 +103,7 @@ class InvoiceListPdfService
 
             return [
                 $invoice->supplier?->name ?? '—',
-                (string) $invoice->id,
+                (string) $invoice->invoice_number,
                 $invoice->invoice_date?->format('Y-m-d') ?? '—',
                 ErpNumber::money($netTotal),
                 ErpNumber::money($invoice->amount_paid),

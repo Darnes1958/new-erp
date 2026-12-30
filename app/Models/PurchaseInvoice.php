@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasInvoiceNumber;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class PurchaseInvoice extends CompanyModel
 {
+    use HasInvoiceNumber;
+
     protected $fillable = [
+        'invoice_number',
         'invoice_date',
         'supplier_id',
         'payment_method_id',
@@ -25,6 +29,7 @@ class PurchaseInvoice extends CompanyModel
     protected function casts(): array
     {
         return [
+            'invoice_number' => 'integer',
             'invoice_date' => 'date',
             'is_adjustment' => 'boolean',
         ];

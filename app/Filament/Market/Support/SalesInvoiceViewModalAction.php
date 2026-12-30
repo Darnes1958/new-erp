@@ -22,7 +22,7 @@ final class SalesInvoiceViewModalAction
             ->iconButton()
             ->color('gray')
             ->tooltip('عرض')
-            ->modalHeading(fn (Model $record): string => 'فاتورة بيع رقم '.self::invoiceId($record))
+            ->modalHeading(fn (Model $record): string => 'فاتورة بيع رقم '.\App\Services\Inventory\InvoiceNumberService::sales(self::invoiceId($record), $record->getConnectionName()))
             ->modalWidth(Width::Screen)
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('إغلاق')

@@ -27,7 +27,7 @@ class InstallmentContractInfolist
                 TextEntry::make('installments_remaining')->label('أقساط متبقية'),
                 TextEntry::make('next_installment_date')->label('قسط قادم')->date(),
                 TextEntry::make('late_amount')->label('متأخرات')->numeric(3),
-                TextEntry::make('salesInvoice.id')->label('فاتورة البيع'),
+                TextEntry::make('salesInvoice.invoice_number')->label('رقم فاتورة البيع'),
                 TextEntry::make('notes')->label('ملاحظات')->columnSpanFull(),
             ])->columns(3),
         ]);

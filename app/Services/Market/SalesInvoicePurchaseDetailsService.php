@@ -15,7 +15,7 @@ class SalesInvoicePurchaseDetailsService
     public function forSalesInvoice(int $salesInvoiceId): array
     {
         $allocations = FifoAllocation::query()
-            ->with(['item', 'salesInvoiceLine'])
+            ->with(['item', 'salesInvoiceLine', 'purchaseInvoice:id,invoice_number'])
             ->where('sales_invoice_id', $salesInvoiceId)
             ->orderBy('id')
             ->get();
@@ -28,7 +28,7 @@ class SalesInvoicePurchaseDetailsService
             $sellPrice = (float) ($allocation->salesInvoiceLine?->unit_price_primary ?? 0);
 
             $rows[] = $this->row(
-                purchaseInvoiceId: $allocation->purchase_invoice_id ? (int) $allocation->purchase_invoice_id : null,
+                purchaseInvoiceNumber: $allocation->purchaseInvoice?->invoice_number,
                 itemId: (int) $allocation->item_id,
                 itemName: (string) ($allocation->item?->name ?? ''),
                 qty: $qty,
@@ -71,7 +71,7 @@ class SalesInvoicePurchaseDetailsService
                 $need -= $take;
 
                 $rows[] = $this->row(
-                    purchaseInvoiceId: (int) $layer->purchase_invoice_id,
+                    purchaseInvoiceNumber: $layer->purchaseInvoice?->invoice_number,
                     itemId: $itemId,
                     itemName: $itemName,
                     qty: $take,
@@ -82,7 +82,7 @@ class SalesInvoicePurchaseDetailsService
 
             if ($need > 0.0001) {
                 $rows[] = $this->row(
-                    purchaseInvoiceId: null,
+                    purchaseInvoiceNumber: null,
                     itemId: $itemId,
                     itemName: $itemName,
                     qty: $need,
@@ -104,7 +104,7 @@ class SalesInvoicePurchaseDetailsService
             ->where('item_id', $itemId)
             ->where('remaining_qty_primary', '>', 0)
             ->whereHas('purchaseInvoice')
-            ->with(['purchaseInvoice:id,warehouse_id,invoice_date', 'item:id,name'])
+            ->with(['purchaseInvoice:id,invoice_number,warehouse_id,invoice_date', 'item:id,name'])
             ->get()
             ->sortBy([
                 fn (PurchaseInvoiceLine $line): int => (int) $line->purchaseInvoice?->warehouse_id === $warehouseId ? 0 : 1,
@@ -118,7 +118,7 @@ class SalesInvoicePurchaseDetailsService
      * @return array<string, mixed>
      */
     protected function row(
-        ?int $purchaseInvoiceId,
+        ?int $purchaseInvoiceNumber,
         int $itemId,
         string $itemName,
         float $qty,
@@ -129,7 +129,7 @@ class SalesInvoicePurchaseDetailsService
         $salesTotal = $qty * $sellPrice;
 
         return [
-            'purchase_invoice_id' => $purchaseInvoiceId,
+            'purchase_invoice_number' => $purchaseInvoiceNumber,
             'item_id' => $itemId,
             'item_name' => $itemName,
             'qty' => $qty,

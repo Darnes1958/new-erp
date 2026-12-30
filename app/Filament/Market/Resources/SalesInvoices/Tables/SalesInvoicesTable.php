@@ -34,8 +34,8 @@ class SalesInvoicesTable
                     ->label('نقطة البيع')
                     ->sortable()
                     ->searchable(),
-                TextColumn::make('id')
-                    ->label('الرقم')
+                TextColumn::make('invoice_number')
+                    ->label('رقم الفاتورة')
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('customer.name')

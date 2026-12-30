@@ -6,7 +6,7 @@
         'addressSize' => '11pt',
         'phoneSize' => '11pt',
         'asideLines' => [
-            $invoiceTitle ?? ('فاتورة مبيعات رقم: '.$invoice->id),
+            $invoiceTitle ?? ('فاتورة مبيعات رقم: '.$invoice->invoice_number),
             'بتاريخ: '.$invoice->invoice_date?->format('Y-m-d'),
         ],
     ])

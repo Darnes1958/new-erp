@@ -6,7 +6,7 @@
         'addressSize' => '11pt',
         'phoneSize' => '11pt',
         'asideLines' => [
-            $dispatchTitle ?? ('إذن صرف بضاعة للفاتورة رقم : '.$invoice->id),
+            $dispatchTitle ?? ('إذن صرف بضاعة للفاتورة رقم : '.$invoice->invoice_number),
             'بتاريخ: '.$invoice->invoice_date?->format('Y-m-d'),
         ],
     ])

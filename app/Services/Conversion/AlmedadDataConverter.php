@@ -518,6 +518,7 @@ class AlmedadDataConverter
 
             $invoiceRows[] = [
                 'id' => (int) $row->id,
+                'invoice_number' => (int) $row->id,
                 'invoice_date' => $this->date($row->e_date),
                 'supplier_id' => $supplierId > 0 ? $supplierId : null,
                 'payment_method_id' => self::PAYMENT_CASH,
@@ -592,6 +593,7 @@ class AlmedadDataConverter
 
             $invoiceRows[] = [
                 'id' => (int) $row->id,
+                'invoice_number' => (int) $row->id,
                 'invoice_date' => $this->date($row->e_date),
                 'customer_id' => $customerId > 0 ? $customerId : null,
                 'payment_method_id' => $method,

@@ -6,7 +6,7 @@
 | Returns: BenTaher.dbo.tar_buy    → purchase_returns
 |
 | Mapping (same pattern as sales):
-|   order_no    → id
+|   order_no    → id / invoice_number
 |   jeha        → supplier_id
 |   price_type  → payment_method_id  (INS 2→ERP 3 installment, INS 3→ERP 2 bank)
 |   place_no    → warehouse_id (storage stores only)
@@ -42,6 +42,7 @@ SET IDENTITY_INSERT BenTaher_erp.dbo.purchase_invoices ON;
 
 INSERT INTO BenTaher_erp.dbo.purchase_invoices (
     id,
+    invoice_number,
     invoice_date,
     supplier_id,
     payment_method_id,
@@ -56,6 +57,7 @@ INSERT INTO BenTaher_erp.dbo.purchase_invoices (
     discount
 )
 SELECT
+    b.order_no,
     b.order_no,
     b.order_date,
     b.jeha,

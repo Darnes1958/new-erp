@@ -47,7 +47,7 @@ class PurchaseInvoicesExport implements FromCollection, WithEvents, WithHeadings
     public function map($row): array
     {
         return [
-            (string) $row->id,
+            (string) $row->invoice_number,
             $row->invoice_date?->format('Y-m-d'),
             Utf8Text::clean($row->supplier?->name),
             (float) $row->lines_subtotal - (float) $row->discount,
@@ -67,7 +67,7 @@ class PurchaseInvoicesExport implements FromCollection, WithEvents, WithHeadings
             [$this->metaLine()],
             [''],
             [''],
-            ['الرقم', 'التاريخ', 'المورد', 'الإجمالي', 'المدفوع', 'الباقي', 'ملاحظات'],
+            ['رقم الفاتورة', 'التاريخ', 'المورد', 'الإجمالي', 'المدفوع', 'الباقي', 'ملاحظات'],
         ];
     }
 

@@ -103,7 +103,7 @@
         <tbody>
             @forelse ($rows as $row)
                 <tr>
-                    <td>{{ $row->id }}</td>
+                    <td>{{ $row->invoice_number }}</td>
                     <td dir="ltr">{{ optional($row->invoice_date)->format('Y-m-d') }}</td>
                     <td>{{ $row->customer?->name }}</td>
                     <td dir="ltr">{{ number_format((float) $row->grand_total, 3, '.', ',') }}</td>

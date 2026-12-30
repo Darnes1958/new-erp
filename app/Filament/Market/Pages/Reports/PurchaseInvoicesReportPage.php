@@ -105,8 +105,8 @@ class PurchaseInvoicesReportPage extends Page implements HasActions, HasForms, H
             ->defaultSort('id', 'desc')
             ->striped()
             ->columns([
-                TextColumn::make('id')
-                    ->label('الرقم الالي')
+                TextColumn::make('invoice_number')
+                    ->label('رقم الفاتورة')
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('supplier.name')

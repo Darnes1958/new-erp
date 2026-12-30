@@ -6,6 +6,7 @@ use App\Services\Conversion\Concerns\ConvertsSqlServerCompanyData;
 use App\Services\Conversion\Concerns\MapsLegacyEmpToUserId;
 use App\Support\Conversion\InsPaymentMethodMap;
 use App\Support\Conversion\LegacyConnectionNaming;
+use App\Support\Conversion\LegacyInvoiceNumberGuard;
 use App\Support\Conversion\LegacySchemaDetector;
 use App\Support\Conversion\LegacySchemaKind;
 use App\Support\Conversion\LegacyUserStatusResolver;
@@ -77,6 +78,11 @@ class InsCompanyDataConverter
     public function convert(bool $fresh = false, ?array $only = null): void
     {
         $this->assertConnections($only);
+
+        if (($only === null || in_array('sales', $only, true)) && $this->legacyHasTable('sells')) {
+            $this->assertInsSource();
+            LegacyInvoiceNumberGuard::assertUnique($this->source, 'sells', 'order_no');
+        }
 
         if ($fresh) {
             $this->clearTarget($only);
@@ -591,6 +597,7 @@ class InsCompanyDataConverter
 
                     return [
                         'id' => (int) $row->order_no,
+                        'invoice_number' => LegacyInvoiceNumberGuard::value($row->order_no, 'sells.order_no'),
                         'invoice_date' => $row->order_date,
                         'customer_id' => (int) $row->jeha,
                         'payment_method_id' => $this->mapInsPaymentMethodId($row->price_type),

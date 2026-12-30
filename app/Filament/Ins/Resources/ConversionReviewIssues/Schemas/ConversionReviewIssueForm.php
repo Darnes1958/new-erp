@@ -34,6 +34,7 @@ class ConversionReviewIssueForm
                     ->disabled(),
                 TextInput::make('invoice_id')
                     ->label('رقم الفاتورة')
+                    ->formatStateUsing(fn ($state, $record) => \App\Services\Inventory\InvoiceNumberService::sales($state, $record?->getConnectionName()))
                     ->disabled(),
                 Textarea::make('details')
                     ->label('التفاصيل')

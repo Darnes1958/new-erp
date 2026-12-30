@@ -47,7 +47,7 @@ class ItemMovementExport implements FromCollection, WithHeadings, WithMapping, W
             $row->created_at,
             Utf8Text::clean($row->type),
             $row->order_date,
-            (int) $row->id,
+            (int) $row->invoice_number,
             Utf8Text::clean($row->name),
             Utf8Text::clean($row->price_type),
             Utf8Text::clean($row->place_name),
@@ -128,7 +128,7 @@ class ItemMovementExport implements FromCollection, WithHeadings, WithMapping, W
                     $sheet->setCellValue('A'.$rowIndex, $row->created_at);
                     $sheet->setCellValue('B'.$rowIndex, Utf8Text::clean($row->type));
                     $sheet->setCellValue('C'.$rowIndex, $row->order_date);
-                    $sheet->setCellValue('D'.$rowIndex, (int) $row->id);
+                    $sheet->setCellValue('D'.$rowIndex, (int) $row->invoice_number);
                     $sheet->setCellValue('E'.$rowIndex, Utf8Text::clean($row->name));
                     $sheet->setCellValue('F'.$rowIndex, Utf8Text::clean($row->price_type));
                     $sheet->setCellValue('G'.$rowIndex, Utf8Text::clean($row->place_name));

@@ -323,7 +323,7 @@
 
                     <div class="ins-contract-actives-modal__statement">
                         <div class="ins-contract-actives-modal__statement-title">
-                            أصناف الفاتورة @if ($selectedContract->sales_invoice_id) {{ $selectedContract->sales_invoice_id }} @endif
+                            أصناف الفاتورة @if ($selectedContract->sales_invoice_id) {{ $selectedContract->salesInvoice?->invoice_number }} @endif
                         </div>
                         @if ($selectedContract->salesInvoice?->lines?->isEmpty() ?? true)
                             <div class="ins-contract-actives-modal__statement-empty">لا توجد أصناف مرتبطة بهذا العقد.</div>

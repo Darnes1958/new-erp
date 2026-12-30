@@ -56,7 +56,7 @@ class ListSalesReturns extends Page implements HasTable
                     ->label('التاريخ')
                     ->date()
                     ->sortable(),
-                TextColumn::make('sales_invoice_id')
+                TextColumn::make('salesInvoice.invoice_number')
                     ->label('رقم فاتورة المبيعات')
                     ->sortable()
                     ->searchable(),

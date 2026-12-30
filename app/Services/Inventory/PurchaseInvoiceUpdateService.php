@@ -73,7 +73,10 @@ class PurchaseInvoiceUpdateService
             }
         }
 
+        $numberChange = null;
+
         DB::connection($invoice->getConnectionName())->transaction(function () use (
+            &$numberChange,
             $invoice,
             $work,
             $workLines,
@@ -85,6 +88,15 @@ class PurchaseInvoiceUpdateService
             $originalLines,
             $keptSourceIds,
         ): void {
+            $locked = PurchaseInvoice::on($invoice->getConnectionName())
+                ->whereKey($invoice->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $invoice->refresh();
+            InvoiceNumberService::applyChange($invoice, $work->invoice_number);
+            $numberChange = InvoiceNumberService::changeDetails((int) $locked->invoice_number, (int) $invoice->invoice_number);
+
             foreach ($originalLines as $originalLine) {
                 if ($keptSourceIds->contains($originalLine->id)) {
                     continue;
@@ -98,7 +110,7 @@ class PurchaseInvoiceUpdateService
                     referenceType: PurchaseInvoice::class,
                     referenceId: $invoice->id,
                     movementDate: $work->invoice_date,
-                    notes: 'حذف سطر من فاتورة مشتريات رقم '.(string) $invoice->id,
+                    notes: 'حذف سطر من فاتورة مشتريات رقم '.(string) $invoice->invoice_number,
                 );
 
                 $originalLine->delete();
@@ -151,6 +163,7 @@ class PurchaseInvoiceUpdateService
 
             $work->update([
                 'source_purchase_invoice_id' => null,
+                'invoice_number' => null,
                 'lines_subtotal' => 0,
                 'discount' => 0,
                 'amount_paid' => 0,
@@ -162,7 +175,7 @@ class PurchaseInvoiceUpdateService
             ]);
         });
 
-        SystemOperationLogger::updated(SystemOperationType::PURCHASE, $invoice->id);
+        SystemOperationLogger::updated(SystemOperationType::PURCHASE, $invoice->id, details: $numberChange);
 
         return null;
     }
@@ -199,7 +212,7 @@ class PurchaseInvoiceUpdateService
                 referenceType: PurchaseInvoice::class,
                 referenceId: $invoice->id,
                 movementDate: $work->invoice_date,
-                notes: 'تعديل سطر فاتورة مشتريات رقم '.(string) $invoice->id,
+                notes: 'تعديل سطر فاتورة مشتريات رقم '.(string) $invoice->invoice_number,
             );
         }
 
@@ -226,7 +239,7 @@ class PurchaseInvoiceUpdateService
                 referenceType: PurchaseInvoice::class,
                 referenceId: $invoice->id,
                 movementDate: $work->invoice_date,
-                notes: 'تعديل فاتورة مشتريات رقم '.(string) $invoice->id,
+                notes: 'تعديل فاتورة مشتريات رقم '.(string) $invoice->invoice_number,
             );
         } else {
             $inventory->syncBuyPrice(
@@ -269,7 +282,7 @@ class PurchaseInvoiceUpdateService
             referenceType: PurchaseInvoice::class,
             referenceId: $invoice->id,
             movementDate: $work->invoice_date,
-            notes: 'إضافة سطر لفاتورة مشتريات رقم '.(string) $invoice->id,
+            notes: 'إضافة سطر لفاتورة مشتريات رقم '.(string) $invoice->invoice_number,
         );
     }
 
@@ -298,7 +311,7 @@ class PurchaseInvoiceUpdateService
             'warehouse_id' => $work->warehouse_id,
             'cash_box_id' => $cashBoxId,
             'bank_account_id' => $bankAccountId,
-            'notes' => 'فاتورة مشتريات رقم '.(string) $invoice->id,
+            'notes' => 'فاتورة مشتريات رقم '.(string) $invoice->invoice_number,
         ];
 
         if ($payment) {

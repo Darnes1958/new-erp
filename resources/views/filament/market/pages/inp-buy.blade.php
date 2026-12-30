@@ -29,6 +29,7 @@
                 'rootId' => 'inp-buy-keyboard',
                 'fieldIds' => [
                     'invoice_date',
+                    'invoice_number',
                     'supplier_id',
                     'warehouse_id',
                     'payment_method_id',

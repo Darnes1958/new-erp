@@ -55,7 +55,7 @@
         'addressSize' => '11pt',
         'phoneSize' => '11pt',
         'asideLines' => [
-            'فاتورة مشتريات رقم: '.$invoice->id,
+            'فاتورة مشتريات رقم: '.$invoice->invoice_number,
             'بتاريخ: '.$invoice->invoice_date?->format('Y-m-d'),
         ],
     ])

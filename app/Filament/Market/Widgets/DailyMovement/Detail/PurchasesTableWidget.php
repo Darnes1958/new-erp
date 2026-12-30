@@ -18,7 +18,7 @@ class PurchasesTableWidget extends BaseDailyMovementTableWidget
             ->query(fn () => $service->purchasesDetailQuery($this->dateFrom, $this->dateTo, $this->warehouseId))
             ->heading($this->sectionHeading('فواتير المشتريات'))
             ->columns([
-                TextColumn::make('id')
+                TextColumn::make('invoice_number')
                     ->label('رقم الفاتورة'),
                 TextColumn::make('invoice_date')
                     ->label('التاريخ')

@@ -266,7 +266,7 @@
             </div>
             <div>
                 <span class="ins-contract-view-modal__label">فاتورة البيع</span>
-                <span class="ins-contract-view-modal__value">{{ $contract?->salesInvoice?->id ?? '—' }}</span>
+                <span class="ins-contract-view-modal__value">{{ $contract?->salesInvoice?->invoice_number ?? '—' }}</span>
             </div>
             @if ($contract?->salesInvoice?->warehouse?->name)
                 <div class="ins-contract-view-modal__detail--full">
@@ -283,7 +283,7 @@
 
         <div class="ins-contract-view-modal__items">
             <div class="ins-contract-view-modal__items-title">
-                أصناف الفاتورة @if ($contract?->sales_invoice_id) {{ $contract->sales_invoice_id }} @endif
+                أصناف الفاتورة @if ($contract?->sales_invoice_id) {{ $contract->salesInvoice?->invoice_number }} @endif
             </div>
             @if ($contract?->salesInvoice?->lines?->isEmpty() ?? true)
                 <div class="ins-contract-view-modal__items-empty">لا توجد أصناف مرتبطة بهذا العقد.</div>

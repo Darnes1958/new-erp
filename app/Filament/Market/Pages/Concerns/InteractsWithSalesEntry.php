@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Auth;
 
 trait InteractsWithSalesEntry
 {
+    use InteractsWithInvoiceNumber;
+
     public SalesInvoiceWork $work;
 
     public array $headerData = [];
@@ -114,7 +116,7 @@ trait InteractsWithSalesEntry
             'balance' => $this->calculateDisplayBalance($grandTotal, $entryPaid),
         ]);
         $this->work->save();
-        $this->headerForm->fill($this->work->toArray());
+        $this->refillHeaderKeepingInvoiceNumber();
     }
 
     protected function calculateDisplayBalance(float $grandTotal, float $entryPaid): float

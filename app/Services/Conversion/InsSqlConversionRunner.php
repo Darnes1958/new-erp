@@ -2,6 +2,7 @@
 
 namespace App\Services\Conversion;
 
+use App\Support\Conversion\LegacyInvoiceNumberGuard;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -50,6 +51,10 @@ class InsSqlConversionRunner
             $scripts = array_slice($scripts, $index);
         }
 
+        if (in_array('02c_purchases.sql', $scripts, true)) {
+            $this->assertPurchaseNumbers();
+        }
+
         foreach ($scripts as $script) {
             $this->runScript($script, $log);
         }
@@ -69,6 +74,10 @@ class InsSqlConversionRunner
         $log ??= static fn (string $message): null => null;
         $log("SQL: {$filename}");
 
+        if ($filename === '02c_purchases.sql') {
+            $this->assertPurchaseNumbers();
+        }
+
         $sql = $this->prepareSql((string) file_get_contents($path));
 
         foreach ($this->splitBatches($sql) as $batch) {
@@ -80,6 +89,20 @@ class InsSqlConversionRunner
 
             DB::connection($this->targetConnection)->unprepared($batch);
         }
+    }
+
+    protected function assertPurchaseNumbers(): void
+    {
+        LegacyInvoiceNumberGuard::assertUnique($this->legacyConnection, 'buys', 'order_no');
+
+        $numbers = [];
+
+        foreach (DB::connection($this->legacyConnection)->table('buys')->pluck('order_no') as $orderNo) {
+            $number = LegacyInvoiceNumberGuard::value($orderNo, 'buys.order_no');
+            $numbers[$number] = $number;
+        }
+
+        LegacyInvoiceNumberGuard::assertAvailableOnTarget($this->targetConnection, 'purchase_invoices', $numbers);
     }
 
     protected function prepareSql(string $sql): string

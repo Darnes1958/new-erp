@@ -245,9 +245,10 @@ trait InteractsWithQuickSalesEntry
             'amount_paid' => $grandTotal,
             'balance' => 0,
         ]);
+        $this->syncDraftInvoiceNumber();
         $this->work->save();
 
-        $this->headerForm->fill($this->work->toArray());
+        $this->refillHeaderKeepingInvoiceNumber();
     }
 
     public function recalculateTotals(): void

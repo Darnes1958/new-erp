@@ -82,7 +82,7 @@
         <tbody>
         @forelse ($purchases as $row)
             <tr>
-                <td>{{ $row->id }}</td>
+                <td>{{ $row->invoice_number }}</td>
                 <td>{{ optional($row->invoice_date)->format('Y-m-d') }}</td>
                 <td>{{ $row->supplier?->name }}</td>
                 <td>{{ number_format((float) $row->lines_subtotal - (float) $row->discount, 3, '.', ',') }}</td>
@@ -110,7 +110,7 @@
         <tbody>
         @forelse ($sales as $row)
             <tr>
-                <td>{{ $row->id }}</td>
+                <td>{{ $row->invoice_number }}</td>
                 <td>{{ optional($row->invoice_date)->format('Y-m-d') }}</td>
                 <td>{{ $row->customer?->name }}</td>
                 <td>{{ number_format((float) $row->grand_total, 3, '.', ',') }}</td>

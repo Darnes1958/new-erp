@@ -81,7 +81,7 @@ class DailyMovementDetailExport implements FromCollection, WithEvents, WithHeadi
                     'فواتير المشتريات',
                     ['رقم الفاتورة', 'التاريخ', 'المورد', 'الإجمالي', 'المدفوع', 'المتبقي', 'ملاحظات'],
                     $this->purchases->map(fn ($invoice): array => [
-                        $invoice->id,
+                        $invoice->invoice_number,
                         $invoice->invoice_date?->format('Y-m-d'),
                         Utf8Text::clean($invoice->supplier?->name),
                         (float) ($invoice->invoice_total ?? ($invoice->lines_subtotal - $invoice->discount)),
@@ -99,7 +99,7 @@ class DailyMovementDetailExport implements FromCollection, WithEvents, WithHeadi
                     'فواتير المبيعات',
                     ['رقم الفاتورة', 'التاريخ', 'الزبون', 'الإجمالي', 'المدفوع', 'المتبقي', 'ملاحظات'],
                     $this->sales->map(fn ($invoice): array => [
-                        $invoice->id,
+                        $invoice->invoice_number,
                         $invoice->invoice_date?->format('Y-m-d'),
                         Utf8Text::clean($invoice->customer?->name),
                         (float) $invoice->grand_total,

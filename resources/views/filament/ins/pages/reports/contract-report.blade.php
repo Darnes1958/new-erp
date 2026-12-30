@@ -44,7 +44,7 @@
                     @if ($contract->salesInvoice?->lines?->isNotEmpty())
                         <div style="margin-top: 2.25rem; font-size: 0.8rem; line-height: 1.35;">
                             <div class="text-primary-600 dark:text-primary-400" style="margin-bottom: 0.35rem; font-size: 0.85rem; font-weight: 700;">
-                                أصناف الفاتورة {{ $contract->sales_invoice_id }}
+                                أصناف الفاتورة {{ $contract->salesInvoice?->invoice_number }}
                             </div>
                             <table style="width: 100%; border-collapse: collapse; font-size: 0.78rem;">
                                 <thead>

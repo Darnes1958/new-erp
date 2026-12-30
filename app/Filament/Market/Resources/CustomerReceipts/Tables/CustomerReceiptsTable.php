@@ -48,6 +48,10 @@ class CustomerReceiptsTable
                 TextColumn::make('warehouse.name')
                     ->label('المخزن')
                     ->toggleable(),
+                TextColumn::make('salesInvoice.invoice_number')
+                    ->label('رقم الفاتورة')
+                    ->placeholder('—')
+                    ->searchable(),
                 TextColumn::make('amount')
                     ->label('المبلغ')
                     ->formatStateUsing(fn ($state): string => ErpNumber::money($state))

@@ -52,7 +52,7 @@ class CustomerMovementExport implements FromCollection, WithHeadings, WithMappin
     {
         return [
             $row->rep_date?->format('Y-m-d'),
-            (string) $row->id,
+            (string) $row->document_number,
             Utf8Text::clean($this->service->transactionKindLabel((int) $row->transaction_kind)),
             (float) $row->mden,
             (float) $row->daen,
@@ -71,7 +71,7 @@ class CustomerMovementExport implements FromCollection, WithHeadings, WithMappin
             [''],
             [''],
             [''],
-            ['التاريخ', 'الرقم الألي', 'البيان', 'مدين', 'دائن', 'الرصيد', 'ملاحظات'],
+            ['التاريخ', 'رقم المستند', 'البيان', 'مدين', 'دائن', 'الرصيد', 'ملاحظات'],
         ];
     }
 

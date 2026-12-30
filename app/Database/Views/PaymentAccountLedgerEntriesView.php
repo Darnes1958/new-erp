@@ -2,14 +2,16 @@
 
 namespace App\Database\Views;
 
+use Illuminate\Support\Facades\Schema;
+
 class PaymentAccountLedgerEntriesView
 {
-    public function cashBoxSql(): string
+    public function cashBoxSql(?string $connection = null): string
     {
         $mden = $this->cashAccountReceiptMdenSql();
         $daen = $this->cashAccountReceiptDaenSql();
 
-        return <<<SQL
+        $sql = <<<SQL
 CREATE VIEW cash_box_ledger_entries AS
 SELECT
     lines.cash_box_id,
@@ -149,6 +151,8 @@ FROM (
     WHERE ft.to_cash_box_id IS NOT NULL
 ) AS lines
 SQL;
+
+        return $this->withInvoiceNumbers($sql, $connection);
     }
 
     public function bankAccountSql(?string $connection = null): string
@@ -156,7 +160,7 @@ SQL;
         $mden = $this->cashAccountReceiptMdenSql();
         $daen = $this->cashAccountReceiptDaenSql();
 
-        return <<<SQL
+        $sql = <<<SQL
 CREATE VIEW bank_account_ledger_entries AS
 SELECT
     lines.bank_account_id,
@@ -296,6 +300,29 @@ FROM (
     WHERE ft.to_bank_account_id IS NOT NULL
 ) AS lines
 SQL;
+
+        return $this->withInvoiceNumbers($sql, $connection);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function invoiceNumberReplacements(): array
+    {
+        return [
+            'COALESCE(cr.sales_invoice_id, cr.id)' => 'COALESCE((SELECT si.invoice_number FROM sales_invoices si WHERE si.id = cr.sales_invoice_id), cr.id)',
+            'COALESCE(sp.purchase_invoice_id, sp.id)' => 'COALESCE((SELECT pi.invoice_number FROM purchase_invoices pi WHERE pi.id = sp.purchase_invoice_id), sp.id)',
+        ];
+    }
+
+    protected function withInvoiceNumbers(string $sql, ?string $connection): string
+    {
+        if ($connection === null || ! Schema::connection($connection)->hasColumn('sales_invoices', 'invoice_number')
+            || ! Schema::connection($connection)->hasColumn('purchase_invoices', 'invoice_number')) {
+            return $sql;
+        }
+
+        return strtr($sql, self::invoiceNumberReplacements());
     }
 
     protected function cashAccountReceiptMdenSql(): string

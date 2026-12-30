@@ -28,7 +28,7 @@
         <tr>
             <th style="width: 10%;">البيان</th>
             <th style="width: 10%;">التاريخ</th>
-            <th style="width: 8%;">الرقم الألي</th>
+            <th style="width: 8%;">رقم المستند</th>
             <th style="width: 12%;">طريقة الدفع</th>
             <th style="width: 10%;">مدين</th>
             <th style="width: 10%;">دائن</th>
@@ -41,7 +41,7 @@
             <tr>
                 <td style="text-align: center;">{{ \App\Support\Utf8Text::clean($service->transactionKindLabel((int) $row->transaction_kind)) }}</td>
                 <td style="text-align: center;">{{ $row->rep_date?->format('Y-m-d') }}</td>
-                <td style="text-align: center;">{{ $row->id }}</td>
+                <td style="text-align: center;">{{ $row->document_number }}</td>
                 <td>{{ \App\Support\Utf8Text::clean($row->payment_method_name) }}</td>
                 <td style="text-align: center;">{{ \App\Support\ErpNumber::money($row->mden) }}</td>
                 <td style="text-align: center;">{{ \App\Support\ErpNumber::money($row->daen) }}</td>

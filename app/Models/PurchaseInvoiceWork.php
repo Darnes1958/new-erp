@@ -14,6 +14,7 @@ class PurchaseInvoiceWork extends CompanyModel
     protected $keyType = 'int';
 
     protected $fillable = [
+        'invoice_number',
         'id',
         'invoice_date',
         'supplier_id',
@@ -31,6 +32,7 @@ class PurchaseInvoiceWork extends CompanyModel
     protected function casts(): array
     {
         return [
+            'invoice_number' => 'integer',
             'invoice_date' => 'date',
         ];
     }

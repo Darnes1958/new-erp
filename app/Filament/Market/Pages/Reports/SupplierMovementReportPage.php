@@ -186,8 +186,8 @@ class SupplierMovementReportPage extends Page implements HasActions, HasForms, H
                 TextColumn::make('rep_date')
                     ->label('التاريخ')
                     ->date('Y-m-d'),
-                TextColumn::make('id')
-                    ->label('الرقم الألي'),
+                TextColumn::make('document_number')
+                    ->label('رقم المستند'),
                 TextColumn::make('transaction_kind')
                     ->label('البيان')
                     ->formatStateUsing(fn ($state): string => $service->transactionKindLabel((int) $state)),

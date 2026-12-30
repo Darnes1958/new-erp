@@ -16,6 +16,7 @@ class SystemOperationLogger
         ?int $userId = null,
         ?string $connection = null,
         ?SystemOperationContext $context = null,
+        ?string $details = null,
     ): SystemOperationLog {
         $actionEnum = $action instanceof SystemOperationAction
             ? $action
@@ -32,6 +33,7 @@ class SystemOperationLogger
             'item_id' => $context->itemId,
             'user_id' => $userId ?? Auth::id(),
             'created_at' => now(),
+            ...($details !== null ? ['details' => $details] : []),
         ]);
     }
 
@@ -40,8 +42,9 @@ class SystemOperationLogger
         int|string $recordId,
         ?SystemOperationContext $context = null,
         ?int $userId = null,
+        ?string $details = null,
     ): SystemOperationLog {
-        return self::log($operation, SystemOperationAction::Update, $recordId, $userId, null, $context);
+        return self::log($operation, SystemOperationAction::Update, $recordId, $userId, null, $context, $details);
     }
 
     public static function cancelled(
@@ -49,7 +52,8 @@ class SystemOperationLogger
         int|string $recordId,
         ?SystemOperationContext $context = null,
         ?int $userId = null,
+        ?string $details = null,
     ): SystemOperationLog {
-        return self::log($operation, SystemOperationAction::Cancel, $recordId, $userId, null, $context);
+        return self::log($operation, SystemOperationAction::Cancel, $recordId, $userId, null, $context, $details);
     }
 }

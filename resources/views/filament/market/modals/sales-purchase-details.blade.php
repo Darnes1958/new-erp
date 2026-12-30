@@ -280,8 +280,8 @@
                         @php $margin = (float) $row['margin']; @endphp
                         <tr>
                             <td class="spd-modal__center">
-                                @if (! empty($row['purchase_invoice_id']))
-                                    <span class="spd-modal__badge">{{ $row['purchase_invoice_id'] }}</span>
+                                @if (! empty($row['purchase_invoice_number']))
+                                    <span class="spd-modal__badge">{{ $row['purchase_invoice_number'] }}</span>
                                 @else
                                     —
                                 @endif

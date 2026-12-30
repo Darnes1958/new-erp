@@ -76,7 +76,7 @@ class PurchaseReturnService
             PurchaseReturn::class,
             (int) $purchaseReturn->id,
             $returnDate,
-            'ترجيع مشتريات — فاتورة رقم '.(string) $invoice->id,
+            'ترجيع مشتريات — فاتورة رقم '.(string) $invoice->invoice_number,
         );
 
         $line->update([
@@ -127,7 +127,7 @@ class PurchaseReturnService
             PurchaseReturn::class,
             (int) $purchaseReturn->id,
             movementDate: $purchaseReturn->return_date,
-            notes: 'إلغاء ترجيع مشتريات — فاتورة رقم '.(string) $invoice->id,
+            notes: 'إلغاء ترجيع مشتريات — فاتورة رقم '.(string) $invoice->invoice_number,
         );
 
         $invoiceId = $invoice->id;

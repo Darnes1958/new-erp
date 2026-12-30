@@ -44,7 +44,8 @@ class ConversionReviewIssuesTable
                     ->label('العقد')
                     ->sortable(),
                 TextColumn::make('invoice_id')
-                    ->label('الفاتورة'),
+                    ->label('رقم الفاتورة')
+                    ->formatStateUsing(fn ($state, $record) => \App\Services\Inventory\InvoiceNumberService::sales($state, $record->getConnectionName())),
                 TextColumn::make('message')
                     ->label('الوصف')
                     ->wrap()

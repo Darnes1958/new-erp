@@ -163,8 +163,8 @@ class SalesInvoicesReportPage extends Page implements HasActions, HasForms, HasT
             ->defaultSort('id', 'desc')
             ->striped()
             ->columns([
-                TextColumn::make('id')
-                    ->label('الرقم الالي')
+                TextColumn::make('invoice_number')
+                    ->label('رقم الفاتورة')
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('customer.name')

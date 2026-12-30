@@ -66,7 +66,7 @@ class SalesReturnEntry extends Page implements HasSchemas, HasTable
 
     public function getHeading(): string
     {
-        return 'ترجيع فاتورة مبيعات رقم '.(string) $this->invoice->id;
+        return 'ترجيع فاتورة مبيعات رقم '.(string) $this->invoice->invoice_number;
     }
 
     public function mount(int|string $record): void
@@ -80,7 +80,7 @@ class SalesReturnEntry extends Page implements HasSchemas, HasTable
     protected function fillReturnForm(array $extra = []): void
     {
         $this->returnForm->fill(array_merge([
-            'sales_invoice_id' => $this->invoice->id,
+            'invoice_number' => $this->invoice->invoice_number,
             'customer_name' => $this->invoice->customer?->name,
             'invoice_date' => $this->invoice->invoice_date,
             'grand_total' => ErpNumber::money($this->invoice->grand_total),
@@ -97,7 +97,7 @@ class SalesReturnEntry extends Page implements HasSchemas, HasTable
             ->defaultNumberLocale(ErpNumber::locale())
             ->components([
                 Section::make()->schema([
-                    TextInput::make('sales_invoice_id')
+                    TextInput::make('invoice_number')
                         ->hiddenLabel()
                         ->prefix('رقم الفاتورة')
                         ->columnSpan(2)

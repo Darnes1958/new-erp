@@ -313,13 +313,28 @@ class ProfitReportService
      */
     protected function salariesByMonth(int $year, ?int $warehouseId): Collection
     {
-        return SalaryTransaction::query()
+        $monthExpression = $this->salaryPeriodMonthExpression();
+
+        $salaries = SalaryTransaction::query()
             ->join('salary_profiles', 'salary_profiles.id', '=', 'salary_transactions.salary_profile_id')
+            ->where('salary_transactions.transaction_type', SalaryTransactionType::Salary->value)
+            ->where(function ($query) use ($year): void {
+                $query->where('salary_transactions.period_month', 'like', $year.'/%')
+                    ->orWhere('salary_transactions.period_month', 'like', $year.'-%');
+            })
+            ->when(
+                filled($warehouseId),
+                fn ($query) => $query->where('salary_profiles.warehouse_id', $warehouseId),
+            )
+            ->selectRaw($monthExpression.' AS month')
+            ->selectRaw('COALESCE(SUM(salary_transactions.amount), 0) AS total')
+            ->groupByRaw($monthExpression)
+            ->pluck('total', 'month');
+
+        $additions = SalaryTransaction::query()
+            ->join('salary_profiles', 'salary_profiles.id', '=', 'salary_transactions.salary_profile_id')
+            ->where('salary_transactions.transaction_type', SalaryTransactionType::Addition->value)
             ->whereYear('salary_transactions.transaction_date', $year)
-            ->whereIn('salary_transactions.transaction_type', [
-                SalaryTransactionType::Salary->value,
-                SalaryTransactionType::Addition->value,
-            ])
             ->when(
                 filled($warehouseId),
                 fn ($query) => $query->where('salary_profiles.warehouse_id', $warehouseId),
@@ -328,6 +343,36 @@ class ProfitReportService
             ->selectRaw('COALESCE(SUM(salary_transactions.amount), 0) AS total')
             ->groupByRaw('MONTH(salary_transactions.transaction_date)')
             ->pluck('total', 'month');
+
+        $unperioded = SalaryTransaction::query()
+            ->join('salary_profiles', 'salary_profiles.id', '=', 'salary_transactions.salary_profile_id')
+            ->where('salary_transactions.transaction_type', SalaryTransactionType::Salary->value)
+            ->whereYear('salary_transactions.transaction_date', $year)
+            ->where(function ($query): void {
+                $query->whereNull('salary_transactions.period_month')
+                    ->orWhere('salary_transactions.period_month', '')
+                    ->orWhere('salary_transactions.period_month', '0')
+                    ->orWhere(function ($invalid): void {
+                        $invalid->where('salary_transactions.period_month', 'not like', '[0-9][0-9][0-9][0-9]/[0-9][0-9]')
+                            ->where('salary_transactions.period_month', 'not like', '[0-9][0-9][0-9][0-9]-[0-9][0-9]');
+                    });
+            })
+            ->when(
+                filled($warehouseId),
+                fn ($query) => $query->where('salary_profiles.warehouse_id', $warehouseId),
+            )
+            ->selectRaw('MONTH(salary_transactions.transaction_date) AS month')
+            ->selectRaw('COALESCE(SUM(salary_transactions.amount), 0) AS total')
+            ->groupByRaw('MONTH(salary_transactions.transaction_date)')
+            ->pluck('total', 'month');
+
+        foreach ([$additions, $unperioded] as $extra) {
+            foreach ($extra as $month => $amount) {
+                $salaries[$month] = (float) ($salaries[$month] ?? 0) + (float) $amount;
+            }
+        }
+
+        return $salaries;
     }
 
     /**
@@ -449,13 +494,44 @@ SQL;
      */
     protected function salariesByWarehouseForPeriod(?string $dateFrom, ?string $dateTo): Collection
     {
-        return SalaryTransaction::query()
+        $periodStart = "TRY_CONVERT(date, CONCAT(REPLACE(salary_transactions.period_month, '/', '-'), '-01'))";
+
+        $salaries = SalaryTransaction::query()
             ->join('salary_profiles', 'salary_profiles.id', '=', 'salary_transactions.salary_profile_id')
             ->whereNotNull('salary_profiles.warehouse_id')
-            ->whereIn('salary_transactions.transaction_type', [
-                SalaryTransactionType::Salary->value,
-                SalaryTransactionType::Addition->value,
-            ])
+            ->where('salary_transactions.transaction_type', SalaryTransactionType::Salary->value)
+            ->where(function ($query) use ($dateFrom, $dateTo, $periodStart): void {
+                $query->where(function ($period) use ($dateFrom, $dateTo, $periodStart): void {
+                    $period->where(function ($format): void {
+                        $format->where('salary_transactions.period_month', 'like', '[0-9][0-9][0-9][0-9]/[0-9][0-9]')
+                            ->orWhere('salary_transactions.period_month', 'like', '[0-9][0-9][0-9][0-9]-[0-9][0-9]');
+                    })
+                        ->when(filled($dateFrom), fn ($bounded) => $bounded->whereRaw("EOMONTH({$periodStart}) >= ?", [$dateFrom]))
+                        ->when(filled($dateTo), fn ($bounded) => $bounded->whereRaw("{$periodStart} <= ?", [$dateTo]));
+                })->orWhere(function ($fallback) use ($dateFrom, $dateTo): void {
+                    $fallback->where(function ($invalid): void {
+                        $invalid->whereNull('salary_transactions.period_month')
+                            ->orWhere('salary_transactions.period_month', '')
+                            ->orWhere('salary_transactions.period_month', '0')
+                            ->orWhere(function ($format): void {
+                                $format->where('salary_transactions.period_month', 'not like', '[0-9][0-9][0-9][0-9]/[0-9][0-9]')
+                                    ->where('salary_transactions.period_month', 'not like', '[0-9][0-9][0-9][0-9]-[0-9][0-9]');
+                            });
+                    })
+                        ->when(filled($dateFrom), fn ($bounded) => $bounded->whereDate('salary_transactions.transaction_date', '>=', $dateFrom))
+                        ->when(filled($dateTo), fn ($bounded) => $bounded->whereDate('salary_transactions.transaction_date', '<=', $dateTo));
+                });
+            })
+            ->selectRaw('salary_profiles.warehouse_id AS warehouse_id')
+            ->selectRaw('COALESCE(SUM(salary_transactions.amount), 0) AS total')
+            ->groupBy('salary_profiles.warehouse_id')
+            ->pluck('total', 'warehouse_id')
+            ->map(fn ($total): float => (float) $total);
+
+        $additions = SalaryTransaction::query()
+            ->join('salary_profiles', 'salary_profiles.id', '=', 'salary_transactions.salary_profile_id')
+            ->whereNotNull('salary_profiles.warehouse_id')
+            ->where('salary_transactions.transaction_type', SalaryTransactionType::Addition->value)
             ->when(filled($dateFrom), fn ($query) => $query->whereDate('salary_transactions.transaction_date', '>=', $dateFrom))
             ->when(filled($dateTo), fn ($query) => $query->whereDate('salary_transactions.transaction_date', '<=', $dateTo))
             ->selectRaw('salary_profiles.warehouse_id AS warehouse_id')
@@ -463,6 +539,29 @@ SQL;
             ->groupBy('salary_profiles.warehouse_id')
             ->pluck('total', 'warehouse_id')
             ->map(fn ($total): float => (float) $total);
+
+        return $salaries->keys()
+            ->merge($additions->keys())
+            ->unique()
+            ->mapWithKeys(fn ($warehouseId): array => [
+                (int) $warehouseId => round((float) $salaries->get($warehouseId, 0) + (float) $additions->get($warehouseId, 0), 3),
+            ]);
+    }
+
+    protected function salaryPeriodMonthExpression(): string
+    {
+        return <<<'SQL'
+TRY_CAST(
+    SUBSTRING(
+        salary_transactions.period_month,
+        COALESCE(
+            NULLIF(CHARINDEX('/', salary_transactions.period_month), 0),
+            NULLIF(CHARINDEX('-', salary_transactions.period_month), 0)
+        ) + 1,
+        2
+    ) AS int
+)
+SQL;
     }
 
     /**

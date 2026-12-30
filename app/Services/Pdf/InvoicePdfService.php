@@ -25,28 +25,28 @@ class InvoicePdfService
             'showBuyPrices' => Authz::canViewBuyPrice(),
             'repDate' => now()->toDateString(),
         ])
-            ->name("purchase-invoice-{$invoice->id}.pdf")
+            ->name("purchase-invoice-{$invoice->invoice_number}.pdf")
             ->download();
     }
 
     public function salesInvoice(SalesInvoice $invoice): PdfBuilder
     {
         return Pdf::view('pdf.sales-invoice', $this->salesDocumentData($invoice))
-            ->name("sales-invoice-{$invoice->id}.pdf")
+            ->name("sales-invoice-{$invoice->invoice_number}.pdf")
             ->download();
     }
 
     public function salesDispatchNote(SalesInvoice $invoice): PdfBuilder
     {
         return Pdf::view('pdf.sales-dispatch-note', $this->salesDocumentData($invoice))
-            ->name("sales-dispatch-note-{$invoice->id}.pdf")
+            ->name("sales-dispatch-note-{$invoice->invoice_number}.pdf")
             ->download();
     }
 
     public function salesInvoicePrintSet(SalesInvoice $invoice): PdfBuilder
     {
         return Pdf::view('pdf.sales-invoice-print-set', $this->salesDocumentData($invoice))
-            ->name("sales-invoice-print-set-{$invoice->id}.pdf")
+            ->name("sales-invoice-print-set-{$invoice->invoice_number}.pdf")
             ->download();
     }
 

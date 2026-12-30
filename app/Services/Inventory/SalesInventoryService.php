@@ -179,7 +179,7 @@ class SalesInventoryService
             'qty_primary' => -abs($qtyPrimary),
             'qty_secondary' => -abs($qtySecondary),
             'unit_cost' => $unitSellPricePrimary,
-            'notes' => 'فاتورة مبيعات رقم '.(string) $salesInvoiceId,
+            'notes' => 'فاتورة مبيعات رقم '.(string) InvoiceNumberService::sales($salesInvoiceId),
             'movement_date' => $movementDate ?? now(),
             'created_by' => Auth::id(),
         ]);
@@ -226,7 +226,7 @@ class SalesInventoryService
             'qty_primary' => abs($qtyPrimary),
             'qty_secondary' => abs($qtySecondary),
             'unit_cost' => (float) $line->unit_price_primary,
-            'notes' => $notes ?? 'عكس بند فاتورة مبيعات رقم '.(string) $line->sales_invoice_id,
+            'notes' => $notes ?? 'عكس بند فاتورة مبيعات رقم '.(string) InvoiceNumberService::sales($line->sales_invoice_id, $line->getConnectionName()),
             'movement_date' => $movementDate ?? now(),
             'created_by' => Auth::id(),
         ]);

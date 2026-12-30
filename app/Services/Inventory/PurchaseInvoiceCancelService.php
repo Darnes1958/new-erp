@@ -33,7 +33,7 @@ class PurchaseInvoiceCancelService
                     referenceType: PurchaseInvoice::class,
                     referenceId: $invoiceId,
                     movementDate: $invoice->invoice_date,
-                    notes: 'إلغاء فاتورة مشتريات رقم '.(string) $invoiceId,
+                    notes: 'إلغاء فاتورة مشتريات رقم '.(string) $invoice->invoice_number,
                 );
 
                 $line->delete();
@@ -41,7 +41,7 @@ class PurchaseInvoiceCancelService
 
             $invoice->delete();
 
-            SystemOperationLogger::cancelled(SystemOperationType::PURCHASE, $invoiceId);
+            SystemOperationLogger::cancelled(SystemOperationType::PURCHASE, $invoiceId, details: 'رقم الفاتورة: '.$invoice->invoice_number);
         });
     }
 

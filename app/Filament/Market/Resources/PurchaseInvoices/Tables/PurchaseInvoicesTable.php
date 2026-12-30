@@ -29,8 +29,8 @@ class PurchaseInvoicesTable
             ->recordUrl(false)
             ->extraAttributes(['class' => 'purchase-invoices-table'])
             ->columns([
-                TextColumn::make('id')
-                    ->label('الرقم')
+                TextColumn::make('invoice_number')
+                    ->label('رقم الفاتورة')
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('supplier.name')

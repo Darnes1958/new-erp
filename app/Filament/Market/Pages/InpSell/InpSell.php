@@ -84,6 +84,7 @@ class InpSell extends Page implements HasSchemas, HasTable
             ]);
         }
 
+        $this->prepareDraftInvoiceNumber();
         $this->headerForm->fill($this->work->toArray());
         $this->lineForm->fill([]);
         $this->storeForm->fill([
@@ -97,6 +98,10 @@ class InpSell extends Page implements HasSchemas, HasTable
 
         $this->work->refresh();
         $this->refreshPaymentTotals();
+
+        if (! $this->assertDraftInvoiceNumber()) {
+            return;
+        }
 
         if ($this->work->customer_id === null) {
             Notification::make()->title('يجب ادخال الزبون')->warning()->send();
@@ -188,6 +193,7 @@ class InpSell extends Page implements HasSchemas, HasTable
                 &$invoiceId,
             ): void {
                 $invoice = SalesInvoice::query()->create([
+                    'invoice_number' => $this->work->invoice_number,
                     'invoice_date' => $this->work->invoice_date,
                     'customer_id' => $this->work->customer_id,
                     'payment_method_id' => $this->work->payment_method_id,
@@ -246,7 +252,7 @@ class InpSell extends Page implements HasSchemas, HasTable
                         'warehouse_id' => $warehouseId,
                         'cash_box_id' => $cashBoxId,
                         'bank_account_id' => $bankAccountId,
-                        'notes' => 'فاتورة مبيعات رقم '.(string) $invoice->id,
+                        'notes' => 'فاتورة مبيعات رقم '.(string) $invoice->invoice_number,
                         'created_by' => Auth::id(),
                     ]);
                 }
@@ -256,6 +262,10 @@ class InpSell extends Page implements HasSchemas, HasTable
                     ->delete();
             });
         } catch (Throwable $exception) {
+            if ($this->handleDuplicateInvoiceNumber($exception)) {
+                return;
+            }
+
             ProgrammingError::notify($exception);
 
             return;
@@ -279,6 +289,7 @@ class InpSell extends Page implements HasSchemas, HasTable
         ])->save();
 
         $this->work->refresh();
+        $this->prepareDraftInvoiceNumber();
         $this->headerForm->fill($this->work->toArray());
         $this->lineForm->fill([]);
         $this->storeForm->fill([
@@ -319,6 +330,7 @@ class InpSell extends Page implements HasSchemas, HasTable
             ->delete();
 
         $this->work->refresh();
+        $this->prepareDraftInvoiceNumber();
         $this->headerForm->fill($this->work->toArray());
         $this->lineForm->fill([]);
 

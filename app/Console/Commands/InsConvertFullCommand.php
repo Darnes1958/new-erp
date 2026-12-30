@@ -6,9 +6,11 @@ use App\Services\Conversion\InsCompanyDataConverter;
 use App\Services\Conversion\InsSqlConversionRunner;
 use App\Services\Installments\InstallmentContractMetricsService;
 use App\Support\Conversion\LegacyConnectionNaming;
+use App\Support\Conversion\LegacyInvoiceNumberGuard;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Process\Process;
 
 class InsConvertFullCommand extends Command
@@ -53,6 +55,14 @@ class InsConvertFullCommand extends Command
         }
 
         try {
+            if (! $onlySql && ! $fromUsers && ! $resumeFromInstallments && Schema::connection($legacy)->hasTable('sells')) {
+                LegacyInvoiceNumberGuard::assertUnique($legacy, 'sells', 'order_no');
+            }
+
+            if (Schema::connection($legacy)->hasTable('buys')) {
+                LegacyInvoiceNumberGuard::assertUnique($legacy, 'buys', 'order_no');
+            }
+
             if (! $onlySql) {
                 if ($fromUsers) {
                     $this->warn('Continuing from users — company data already converted will be left as-is.');

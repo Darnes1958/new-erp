@@ -76,7 +76,7 @@ class SalesReturnService
             SalesReturn::class,
             (int) $salesReturn->id,
             $returnDate,
-            'ترجيع مبيعات — فاتورة رقم '.(string) $invoice->id,
+            'ترجيع مبيعات — فاتورة رقم '.(string) $invoice->invoice_number,
         );
 
         $line->update([

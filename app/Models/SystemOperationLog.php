@@ -14,6 +14,7 @@ class SystemOperationLog extends CompanyModel
         'operation',
         'action',
         'record_id',
+        'details',
         'customer_id',
         'item_id',
         'user_id',

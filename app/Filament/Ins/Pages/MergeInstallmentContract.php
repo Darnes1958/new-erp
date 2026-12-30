@@ -90,7 +90,7 @@ class MergeInstallmentContract extends Page implements HasSchemas
                                     ->live()
                                     ->relationship(
                                         name: 'salesInvoice',
-                                        titleAttribute: 'id',
+                                        titleAttribute: 'invoice_number',
                                         modifyQueryUsing: fn (Builder $query) => InstallmentContractService::eligibleMergeSalesInvoicesQuery(),
                                     )
                                     ->getSearchResultsUsing(

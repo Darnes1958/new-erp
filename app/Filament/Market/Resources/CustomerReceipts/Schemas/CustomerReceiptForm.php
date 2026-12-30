@@ -91,7 +91,7 @@ class CustomerReceiptForm
                     ->label('رقم الفاتورة')
                     ->relationship(
                         'salesInvoice',
-                        'id',
+                        'invoice_number',
                         fn (Builder $query, Get $get): Builder => $query
                             ->when(
                                 $get('customer_id'),
@@ -100,7 +100,7 @@ class CustomerReceiptForm
                             ->orderByDesc('id'),
                     )
                     ->getOptionLabelFromRecordUsing(
-                        fn (SalesInvoice $record): string => "{$record->id} ({$record->customer->name} - ".ErpNumber::money($record->grand_total).')',
+                        fn (SalesInvoice $record): string => "{$record->invoice_number} ({$record->customer->name} - ".ErpNumber::money($record->grand_total).')',
                     )
                     ->searchable()
                     ->preload()

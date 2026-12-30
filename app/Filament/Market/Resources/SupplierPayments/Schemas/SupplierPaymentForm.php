@@ -91,7 +91,7 @@ class SupplierPaymentForm
                     ->label('رقم الفاتورة')
                     ->relationship(
                         'purchaseInvoice',
-                        'id',
+                        'invoice_number',
                         fn (Builder $query, Get $get): Builder => $query
                             ->when(
                                 $get('supplier_id'),
@@ -101,7 +101,7 @@ class SupplierPaymentForm
                             ->orderByDesc('id'),
                     )
                     ->getOptionLabelFromRecordUsing(
-                        fn (PurchaseInvoice $record): string => "{$record->id} ({$record->supplier->name} - ".ErpNumber::money($record->lines_subtotal).')',
+                        fn (PurchaseInvoice $record): string => "{$record->invoice_number} ({$record->supplier->name} - ".ErpNumber::money($record->lines_subtotal).')',
                     )
                     ->searchable()
                     ->preload()

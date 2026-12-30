@@ -86,6 +86,12 @@ class SupplierLedgerReportService
         return SupplierLedgerEntry::query()
             ->select('supplier_ledger_entries.*')
             ->selectRaw(
+                'CASE WHEN supplier_ledger_entries.transaction_kind = 8
+                    THEN COALESCE((SELECT invoice_number FROM purchase_invoices WHERE purchase_invoices.id = supplier_ledger_entries.id), supplier_ledger_entries.id)
+                    ELSE supplier_ledger_entries.id
+                END AS document_number'
+            )
+            ->selectRaw(
                 'COALESCE((
                     SELECT SUM(COALESCE(opening.mden, 0) - COALESCE(opening.daen, 0))
                     FROM supplier_ledger_entries AS opening

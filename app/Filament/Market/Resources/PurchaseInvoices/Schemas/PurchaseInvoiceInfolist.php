@@ -18,7 +18,7 @@ class PurchaseInvoiceInfolist
 
         return $schema->components([
             Section::make('بيانات الفاتورة')->schema([
-                TextEntry::make('id')->label('الرقم'),
+                TextEntry::make('invoice_number')->label('رقم الفاتورة'),
                 TextEntry::make('invoice_date')->label('التاريخ')->date(),
                 TextEntry::make('supplier.name')->label('المورد'),
                 TextEntry::make('paymentMethod.name')->label('طريقة الدفع'),

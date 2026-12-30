@@ -133,6 +133,7 @@ SQL;
         numbered.customer_name,
         numbered.rep_date,
         numbered.id,
+        numbered.document_number,
         numbered.idd,
         numbered.transaction_kind,
         numbered.payment_method_name,
@@ -150,6 +151,10 @@ SQL;
             lines.customer_name,
             lines.rep_date,
             lines.source_id AS id,
+            CASE WHEN lines.source_order = 1
+                THEN COALESCE((SELECT invoice_number FROM sales_invoices WHERE sales_invoices.id = lines.source_id), lines.source_id)
+                ELSE lines.source_id
+            END AS document_number,
             ROW_NUMBER() OVER (
                 ORDER BY lines.rep_date, lines.source_order, lines.sort_id
             ) AS idd,

@@ -95,7 +95,7 @@ class InstallmentContractService
 
         return sprintf(
             '%s %s %s',
-            (string) $record->id,
+            (string) $record->invoice_number,
             (string) ($record->customer?->name ?? ''),
             number_format($amount, 3, '.', ','),
         );
@@ -107,7 +107,7 @@ class InstallmentContractService
             '%s — %s — %s',
             (string) ($record->customer?->name ?? ''),
             number_format((float) $record->grand_total, 3, '.', ','),
-            (string) $record->id,
+            (string) $record->invoice_number,
         );
     }
 
@@ -158,7 +158,7 @@ class InstallmentContractService
             $term = '%'.trim($search).'%';
 
             $query->where(function (Builder $inner) use ($term): void {
-                $inner->where($inner->getModel()->getQualifiedKeyName(), 'like', $term)
+                $inner->where($inner->qualifyColumn('invoice_number'), 'like', $term)
                     ->orWhereHas(
                         'customer',
                         fn (Builder $customer): Builder => $customer->where('name', 'like', $term),

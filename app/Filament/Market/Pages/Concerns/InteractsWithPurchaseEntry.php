@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\Auth;
 
 trait InteractsWithPurchaseEntry
 {
+    use InteractsWithInvoiceNumber;
+
     public PurchaseInvoiceWork $work;
 
     public array $headerData = [];
@@ -77,7 +79,7 @@ trait InteractsWithPurchaseEntry
             'balance' => $this->calculateDisplayBalance($subtotal, $entryPaid, $discount),
         ]);
         $this->work->save();
-        $this->headerForm->fill($this->work->toArray());
+        $this->refillHeaderKeepingInvoiceNumber();
     }
 
     public function checkBarcode(?string $barcode): void
@@ -312,12 +314,13 @@ trait InteractsWithPurchaseEntry
         $entryPaid = (float) ($this->headerData['amount_paid'] ?? $this->work->amount_paid);
         $discount = (float) ($this->headerData['discount'] ?? $this->work->discount);
 
+        $this->syncDraftInvoiceNumber();
         $this->work->lines_subtotal = $subtotal;
         $this->work->amount_paid = $entryPaid;
         $this->work->discount = $discount;
         $this->work->balance = $this->calculateDisplayBalance($subtotal, $entryPaid, $discount);
         $this->work->save();
-        $this->headerForm->fill($this->work->toArray());
+        $this->refillHeaderKeepingInvoiceNumber();
     }
 
     protected function calculateDisplayBalance(float $subtotal, float $entryPaid, float $discount = 0): float

@@ -20,7 +20,7 @@ class PurchaseInvoiceItemPricesPdfService
         return Pdf::view('pdf.purchase-invoice-item-prices', [
             'items' => $items,
             'company' => OurCompany::forCurrentUser(),
-        ])->name("purchase-invoice-{$invoice->id}-item-prices.pdf");
+        ])->name("purchase-invoice-{$invoice->invoice_number}-item-prices.pdf");
     }
 
     /**

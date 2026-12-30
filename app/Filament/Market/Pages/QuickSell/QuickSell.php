@@ -60,6 +60,7 @@ class QuickSell extends Page implements HasSchemas, HasTable
         $this->initializeWorkDraft();
         $this->applyQuickDefaults();
 
+        $this->prepareDraftInvoiceNumber();
         $this->headerForm->fill($this->work->toArray());
         $this->lineForm->fill(['qty_primary' => 1]);
         $this->storeForm->fill(['cash_box_id' => $this->defaultCashBoxId()]);
@@ -72,6 +73,10 @@ class QuickSell extends Page implements HasSchemas, HasTable
 
         $this->work->refresh();
         $this->refreshPaymentTotals();
+
+        if (! $this->assertDraftInvoiceNumber()) {
+            return;
+        }
 
         if ($this->work->invoice_date === null) {
             Notification::make()->title('يجب ادخال التاريخ')->warning()->send();
@@ -151,6 +156,7 @@ class QuickSell extends Page implements HasSchemas, HasTable
                 $bankAccountId,
             ): int {
                 $invoice = SalesInvoice::query()->create([
+                    'invoice_number' => $this->work->invoice_number,
                     'invoice_date' => $this->work->invoice_date,
                     'customer_id' => 1,
                     'payment_method_id' => $this->work->payment_method_id,
@@ -207,7 +213,7 @@ class QuickSell extends Page implements HasSchemas, HasTable
                         'warehouse_id' => $warehouseId,
                         'cash_box_id' => $cashBoxId,
                         'bank_account_id' => $bankAccountId,
-                        'notes' => 'فاتورة مبيعات رقم '.(string) $invoice->id,
+                        'notes' => 'فاتورة مبيعات رقم '.(string) $invoice->invoice_number,
                         'created_by' => Auth::id(),
                     ]);
                 }
@@ -219,6 +225,10 @@ class QuickSell extends Page implements HasSchemas, HasTable
                 return (int) $invoice->id;
             });
         } catch (Throwable $exception) {
+            if ($this->handleDuplicateInvoiceNumber($exception)) {
+                return;
+            }
+
             ProgrammingError::notify($exception);
 
             return;
@@ -236,6 +246,7 @@ class QuickSell extends Page implements HasSchemas, HasTable
             'notes' => null,
         ]);
 
+        $this->prepareDraftInvoiceNumber();
         $this->headerForm->fill($this->work->toArray());
         $this->lineForm->fill(['qty_primary' => 1]);
         $this->storeForm->fill(['cash_box_id' => $this->defaultCashBoxId()]);
@@ -265,6 +276,7 @@ class QuickSell extends Page implements HasSchemas, HasTable
         $this->applyQuickDefaults();
         $this->idToPrint = null;
         $this->work->refresh();
+        $this->prepareDraftInvoiceNumber();
         $this->headerForm->fill($this->work->toArray());
         $this->lineForm->fill(['qty_primary' => 1]);
         $this->storeForm->fill(['cash_box_id' => $this->defaultCashBoxId()]);

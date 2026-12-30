@@ -194,7 +194,7 @@ class ItemMovementReportPage extends Page implements HasActions, HasForms, HasTa
                 TextColumn::make('order_date')
                     ->label('تاريخ الفاتورة')
                     ->date(),
-                TextColumn::make('id')
+                TextColumn::make('invoice_number')
                     ->label('رقم الفاتورة')
                     ->sortable(),
                 TextColumn::make('name')

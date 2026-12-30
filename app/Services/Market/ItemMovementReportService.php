@@ -17,6 +17,14 @@ class ItemMovementReportService
         }
 
         return ItemMovementEntry::query()
+            ->select('item_movement_entries.*')
+            ->selectRaw(
+                'CASE item_movement_entries.source_order
+                    WHEN 1 THEN COALESCE((SELECT invoice_number FROM purchase_invoices WHERE purchase_invoices.id = item_movement_entries.id), item_movement_entries.id)
+                    WHEN 2 THEN COALESCE((SELECT invoice_number FROM sales_invoices WHERE sales_invoices.id = item_movement_entries.id), item_movement_entries.id)
+                    ELSE item_movement_entries.id
+                END AS invoice_number'
+            )
             ->where('item_id', $itemId)
             ->when(
                 filled($dateFrom),
