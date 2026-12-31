@@ -16,7 +16,9 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\RecordActionsPosition;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 
 trait InteractsWithSalesEntry
@@ -191,7 +193,10 @@ trait InteractsWithSalesEntry
         $availableStock = $stock + (float) ($existing?->qty_primary ?? 0);
 
         if ($availableStock <= 0) {
-            Notification::make()->title('الصنف غير مخزون في نقطة البيع هذه')->warning()->send();
+            Notification::make()
+                ->title(app(SalesInventoryService::class)->unavailableSaleItemMessage($itemId, $warehouseId))
+                ->warning()
+                ->send();
 
             return;
         }
@@ -383,6 +388,7 @@ trait InteractsWithSalesEntry
                     ->numeric(3)
                     ->sortable(),
             ])
+            ->contentFooter(fn (): View => $this->salesLinesTableFooter())
             ->headerActions([
                 SalesInvoicePurchaseDetailsAction::forDraft(),
             ])
@@ -434,6 +440,34 @@ trait InteractsWithSalesEntry
             ])
             ->emptyStateHeading('لم يتم ادخال اصناف')
             ->striped();
+    }
+
+    protected function salesLinesTableFooter(): View
+    {
+        $query = $this->getAllTableSummaryQuery();
+        $total = 0.0;
+
+        if ($query) {
+            $total = (float) (clone $query)
+                ->reorder()
+                ->sum($query->getModel()->qualifyColumn('line_total'));
+        }
+
+        $table = $this->getTable();
+        $actionsPosition = $table->getRecordActionsPosition();
+        $hasRecordActions = filled($table->getFlatRecordActions());
+
+        return view('filament.market.tables.sales-lines-table-footer', [
+            'total' => $total,
+            'actionsBefore' => $hasRecordActions && in_array($actionsPosition, [
+                RecordActionsPosition::BeforeCells,
+                RecordActionsPosition::BeforeColumns,
+            ], true),
+            'actionsAfter' => $hasRecordActions && in_array($actionsPosition, [
+                RecordActionsPosition::AfterColumns,
+                RecordActionsPosition::AfterCells,
+            ], true),
+        ]);
     }
 
     protected function defaultWarehouseId(): ?int

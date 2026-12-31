@@ -177,6 +177,7 @@ class EditBuy extends Page implements HasSchemas, HasTable
 
         $lines = PurchaseInvoiceLineWork::query()
             ->where('purchase_invoice_work_id', Auth::id())
+            ->orderBy('id')
             ->get();
 
         try {

@@ -4,6 +4,7 @@ namespace App\Filament\Market\Pages\InpBuy\Schemas;
 
 use App\Models\Item;
 use App\Models\ItemPrice;
+use App\Services\Inventory\ItemBarcodeSyncService;
 use App\Support\CompanySettings;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
@@ -12,6 +13,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\DB;
 
 class ItemQuickForm
 {
@@ -139,18 +141,29 @@ class ItemQuickForm
 
     public static function updateFromData(Item $item, array $data): Item
     {
-        $item->update([
-            'name' => $data['name'],
-            'barcode' => $data['barcode'],
-            'primary_unit_id' => $data['primary_unit_id'],
-            'item_type_id' => $data['item_type_id'],
-            'brand_id' => $data['brand_id'] ?? null,
-            'default_buy_price' => $data['default_buy_price'],
-        ]);
+        $oldBarcode = $item->barcode;
+        $connection = $item->getConnectionName() ?: (string) config('database.default');
 
-        static::syncSellPrices($item, $data);
+        return DB::connection($connection)->transaction(function () use ($item, $data, $oldBarcode): Item {
+            $item->update([
+                'name' => $data['name'],
+                'barcode' => $data['barcode'],
+                'primary_unit_id' => $data['primary_unit_id'],
+                'item_type_id' => $data['item_type_id'],
+                'brand_id' => $data['brand_id'] ?? null,
+                'default_buy_price' => $data['default_buy_price'],
+            ]);
 
-        return $item->refresh();
+            app(ItemBarcodeSyncService::class)->replaceOldBarcode(
+                $item,
+                $oldBarcode,
+                $item->barcode,
+            );
+
+            static::syncSellPrices($item, $data);
+
+            return $item->refresh();
+        });
     }
 
     public static function itemToFormData(Item $item): array

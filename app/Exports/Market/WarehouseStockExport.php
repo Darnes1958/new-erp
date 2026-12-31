@@ -10,6 +10,7 @@ use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
@@ -51,6 +52,7 @@ class WarehouseStockExport implements FromCollection, WithHeadings, WithMapping,
         }
 
         $columns[] = (int) $row->item_id;
+        $columns[] = Utf8Text::clean($row->item_barcode ?? '') ?? '';
         $columns[] = Utf8Text::clean($row->item_name);
         $columns[] = (float) $row->total_qty_primary;
 
@@ -79,6 +81,7 @@ class WarehouseStockExport implements FromCollection, WithHeadings, WithMapping,
         }
 
         $header[] = 'رقم الصنف';
+        $header[] = 'الباركود';
         $header[] = 'اسم الصنف';
         $header[] = 'الرصيد الكلي';
 
@@ -171,6 +174,11 @@ class WarehouseStockExport implements FromCollection, WithHeadings, WithMapping,
                     }
 
                     $sheet->setCellValue($column++.$rowIndex, (int) $row->item_id);
+                    $sheet->setCellValueExplicit(
+                        $column++.$rowIndex,
+                        Utf8Text::clean($row->item_barcode ?? '') ?? '',
+                        DataType::TYPE_STRING,
+                    );
                     $sheet->setCellValue($column++.$rowIndex, Utf8Text::clean($row->item_name));
                     $sheet->setCellValue($column++.$rowIndex, (float) $row->total_qty_primary);
 
@@ -210,7 +218,7 @@ class WarehouseStockExport implements FromCollection, WithHeadings, WithMapping,
                     ->getAlignment()
                     ->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-                $numericStart = $this->multiWarehouse ? 'E' : 'D';
+                $numericStart = $columns['total_qty'];
                 $sheet->getStyle($numericStart.self::DATA_START_ROW.':'.$lastColumn.($rowIndex - 1))
                     ->getNumberFormat()
                     ->setFormatCode(NumberFormat::FORMAT_NUMBER_00);
@@ -240,6 +248,7 @@ class WarehouseStockExport implements FromCollection, WithHeadings, WithMapping,
         }
 
         $columns['item_id'] = $next();
+        $columns['barcode'] = $next();
         $columns['name'] = $next();
         $columns['total_qty'] = $next();
 
@@ -268,6 +277,7 @@ class WarehouseStockExport implements FromCollection, WithHeadings, WithMapping,
         $widths = [
             $columns['type'] => 16,
             $columns['item_id'] => 10,
+            $columns['barcode'] => 16,
             $columns['name'] => 32,
             $columns['total_qty'] => 11,
             $columns['sell_price'] => 11,
@@ -297,16 +307,6 @@ class WarehouseStockExport implements FromCollection, WithHeadings, WithMapping,
 
     protected function resolveTotalColumn(): string
     {
-        $offset = 4;
-
-        if ($this->multiWarehouse) {
-            $offset += 2;
-        }
-
-        if ($this->showCosts) {
-            $offset += 3;
-        }
-
-        return chr(ord('A') + $offset);
+        return $this->columnLetters()['warehouse_cost'];
     }
 }

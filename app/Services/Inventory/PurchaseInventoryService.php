@@ -113,9 +113,7 @@ class PurchaseInventoryService
             ],
         );
 
-        if ($paymentMethodId === 1) {
-            Item::query()->whereKey($itemId)->update(['default_buy_price' => $unitCost]);
-        }
+        Item::query()->whereKey($itemId)->update(['default_buy_price' => $unitCost]);
     }
 
     public function updateSellPrice(int $itemId, int $paymentMethodId, float $price): void

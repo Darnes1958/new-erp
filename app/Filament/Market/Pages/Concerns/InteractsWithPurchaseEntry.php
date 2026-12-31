@@ -14,13 +14,16 @@ use App\Models\PurchaseInvoiceLineWork;
 use App\Models\SupplierPayment;
 use App\Models\PurchaseInvoiceWork;
 use App\Models\Warehouse;
+use App\Models\WarehouseStock;
 use App\Services\Inventory\PurchaseInventoryService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\RecordActionsPosition;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 
 trait InteractsWithPurchaseEntry
@@ -144,9 +147,10 @@ trait InteractsWithPurchaseEntry
             $this->lineForm->fill(array_merge($existing->toArray(), [
                 'price_nakdy' => $item->sellPriceFor(1),
                 'price_takseet' => $item->sellPriceFor(3),
+                ...$this->lineStockFields($itemId),
             ]));
 
-            $this->focusAfterItemResolved((float) $existing->unit_cost_primary);
+            $this->focusAfterItemResolved();
 
             return;
         }
@@ -158,24 +162,19 @@ trait InteractsWithPurchaseEntry
             'item_id' => $itemId,
             'unit_cost_primary' => $resolvedUnitCost,
             'qty_primary' => '',
+            ...$this->lineStockFields($itemId),
             'purchase_invoice_work_id' => Auth::id(),
             'created_by' => Auth::id(),
             'price_nakdy' => $item->sellPriceFor(1),
             'price_takseet' => $item->sellPriceFor(3),
         ]);
 
-        $this->focusAfterItemResolved($resolvedUnitCost !== null ? (float) $resolvedUnitCost : null);
+        $this->focusAfterItemResolved();
     }
 
-    public function focusAfterItemResolved(?float $unitCost): void
+    public function focusAfterItemResolved(): void
     {
-        if ($unitCost === null || $unitCost <= 0) {
-            $this->dispatch('focus-field', field: 'unit_cost_primary');
-
-            return;
-        }
-
-        $this->dispatch('focus-field', field: 'qty_primary');
+        $this->dispatch('focus-field', field: 'unit_cost_primary');
     }
 
     public function focusQuantity(): void
@@ -200,11 +199,19 @@ trait InteractsWithPurchaseEntry
 
     public function saveInstallmentSellPrice(): void
     {
+        $price = $this->lineData['price_takseet'] ?? null;
+
+        if (! filled($price)) {
+            $this->dispatch('focus-field', field: 'qty_primary');
+
+            return;
+        }
+
         $this->saveSellPrice(
             paymentMethodId: 3,
             field: 'price_takseet',
             label: 'تقسيط',
-            nextFocus: null,
+            nextFocus: 'qty_primary',
         );
     }
 
@@ -263,9 +270,59 @@ trait InteractsWithPurchaseEntry
         ]));
     }
 
+    public function refreshLineStock(): void
+    {
+        $itemId = (int) ($this->lineData['item_id'] ?? 0);
+
+        if ($itemId <= 0) {
+            return;
+        }
+
+        $this->lineForm->fill(array_merge($this->lineData, [
+            'warehouse_stock_display' => $this->currentWarehouseStock($itemId),
+        ]));
+    }
+
     public function currentPaymentMethodId(): int
     {
         return (int) ($this->headerData['payment_method_id'] ?? $this->work->payment_method_id ?? 1);
+    }
+
+    public function currentWarehouseId(): ?int
+    {
+        return (int) ($this->headerData['warehouse_id'] ?? $this->work->warehouse_id ?? $this->defaultWarehouseId() ?? 0) ?: null;
+    }
+
+    protected function currentWarehouseStock(int $itemId): float
+    {
+        $warehouseId = $this->currentWarehouseId();
+
+        if (! $warehouseId) {
+            return 0.0;
+        }
+
+        return (float) (WarehouseStock::query()
+            ->where('warehouse_id', $warehouseId)
+            ->where('item_id', $itemId)
+            ->value('quantity_primary') ?? 0);
+    }
+
+    protected function totalWarehouseStock(int $itemId): float
+    {
+        return (float) WarehouseStock::query()
+            ->where('item_id', $itemId)
+            ->sum('quantity_primary');
+    }
+
+    /**
+     * @return array{warehouse_stock_display: float, total_stock_display: float}
+     */
+    protected function lineStockFields(int $itemId): array
+    {
+        return [
+            'warehouse_stock_display' => $this->currentWarehouseStock($itemId),
+            'total_stock_display' => $this->totalWarehouseStock($itemId),
+        ];
     }
 
     public function addLine(): void
@@ -284,7 +341,7 @@ trait InteractsWithPurchaseEntry
             $inventory->updateSellPrice((int) $data['item_id'], 3, (float) $data['price_takseet']);
         }
 
-        $linePayload = collect($data)->except(['price_nakdy', 'price_takseet'])->toArray();
+        $linePayload = collect($data)->except(['price_nakdy', 'price_takseet', 'warehouse_stock_display', 'total_stock_display'])->toArray();
         $linePayload['line_cost_total'] = (float) $linePayload['qty_primary'] * (float) $linePayload['unit_cost_primary'];
         $linePayload['purchase_invoice_work_id'] = Auth::id();
         $linePayload['created_by'] = Auth::id();
@@ -396,6 +453,7 @@ trait InteractsWithPurchaseEntry
                     ->numeric(3)
                     ->sortable(),
             ])
+            ->contentFooter(fn (): View => $this->purchaseLinesTableFooter())
             ->recordActions([
                 Action::make('edit_line')
                     ->action(function (PurchaseInvoiceLineWork $record): void {
@@ -404,6 +462,7 @@ trait InteractsWithPurchaseEntry
                         $this->lineForm->fill(array_merge($record->toArray(), [
                             'price_nakdy' => $item?->sellPriceFor(1),
                             'price_takseet' => $item?->sellPriceFor(3),
+                            ...$this->lineStockFields((int) $record->item_id),
                         ]));
 
                         $this->dispatch('focus-field', field: 'qty_primary');
@@ -446,6 +505,35 @@ trait InteractsWithPurchaseEntry
             ])
             ->emptyStateHeading('لم يتم ادخال اصناف')
             ->striped();
+    }
+
+    protected function purchaseLinesTableFooter(): View
+    {
+        $query = $this->getAllTableSummaryQuery();
+        $total = 0.0;
+
+        if ($query) {
+            $total = (float) (clone $query)
+                ->reorder()
+                ->sum($query->getModel()->qualifyColumn('line_cost_total'));
+        }
+
+        $table = $this->getTable();
+        $actionsPosition = $table->getRecordActionsPosition();
+        $hasRecordActions = filled($table->getFlatRecordActions());
+
+        return view('filament.market.tables.sales-lines-table-footer', [
+            'total' => $total,
+            'totalColumn' => 'line_cost_total',
+            'actionsBefore' => $hasRecordActions && in_array($actionsPosition, [
+                RecordActionsPosition::BeforeCells,
+                RecordActionsPosition::BeforeColumns,
+            ], true),
+            'actionsAfter' => $hasRecordActions && in_array($actionsPosition, [
+                RecordActionsPosition::AfterColumns,
+                RecordActionsPosition::AfterCells,
+            ], true),
+        ]);
     }
 
     protected function defaultWarehouseId(): ?int

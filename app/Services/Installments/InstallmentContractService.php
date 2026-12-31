@@ -136,6 +136,27 @@ class InstallmentContractService
         return max((float) $invoice->grand_total - (float) $invoice->amount_paid, 0);
     }
 
+    public static function mergedAmount(InstallmentContract $contract): float
+    {
+        $merged = round((float) ($contract->merged_amount ?? 0), 3);
+
+        if ($merged > 0 || filled($contract->previous_contract_id)) {
+            return max($merged, 0);
+        }
+
+        return 0.0;
+    }
+
+    public static function linkedContractTotal(
+        SalesInvoice $invoice,
+        InstallmentContract $contract,
+        ?float $invoicePortion = null,
+    ): float {
+        $portion = $invoicePortion ?? static::invoiceRemainder($invoice);
+
+        return round($portion + static::mergedAmount($contract), 3);
+    }
+
     /**
      * @return array<int, string>
      */
@@ -336,7 +357,7 @@ class InstallmentContractService
             ]);
         }
 
-        $contractTotal = static::invoiceRemainder($invoice);
+        $contractTotal = static::linkedContractTotal($invoice, $contract);
 
         if ($contractTotal <= 0) {
             throw ValidationException::withMessages([
@@ -422,7 +443,7 @@ class InstallmentContractService
 
         $contract->forceFill([
             'customer_id' => $invoice->customer_id,
-            'contract_total' => (float) $invoice->balance,
+            'contract_total' => static::linkedContractTotal($invoice, $contract, (float) $invoice->balance),
         ])->saveQuietly();
 
         $this->metrics->recalculate($contract->refresh());

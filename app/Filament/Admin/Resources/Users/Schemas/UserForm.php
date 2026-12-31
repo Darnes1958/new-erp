@@ -62,7 +62,22 @@ class UserForm
                     ->searchable()
                     ->required()
                     ->live()
-                    ->visible(fn (): bool => (bool) Auth::user()?->is_prog),
+                    ->default(fn (string $operation): ?string => $operation === 'create'
+                        ? self::currentSessionCompany()
+                        : null)
+                    ->afterStateHydrated(function (Select $component, mixed $state, string $operation): void {
+                        if ($operation !== 'create' || filled($state)) {
+                            return;
+                        }
+
+                        $company = self::currentSessionCompany();
+
+                        if (filled($company)) {
+                            $component->state($company);
+                        }
+                    })
+                    ->visible(fn (): bool => (bool) Auth::user()?->is_prog)
+                    ->dehydratedWhenHidden(fn (string $operation): bool => $operation === 'create'),
                 Select::make('warehouse_id')
                     ->label('مكان العمل (صالة أو المعرض)')
                     ->options(function (Get $get): array {
@@ -120,5 +135,12 @@ class UserForm
                     ->visible(fn (string $operation): bool => $operation === 'edit'),
             ])->columns(2),
         ]);
+    }
+
+    public static function currentSessionCompany(): ?string
+    {
+        $company = Auth::user()?->company;
+
+        return is_string($company) && $company !== '' ? $company : null;
     }
 }

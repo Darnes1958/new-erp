@@ -48,7 +48,7 @@
                     'store_invoice',
                 ],
                 'commitWhenFilled' => ['barcode', 'qty_primary', 'price_nakdy', 'price_takseet'],
-                'commitAlways' => ['expiry_date', 'unit_cost_primary'],
+                'commitAlways' => ['expiry_date', 'unit_cost_primary', 'price_takseet'],
                 'stayOnOpenSelect' => ['item_id'],
             ],
         ])

@@ -82,6 +82,7 @@ class PurchaseHeaderForm
                             ->afterStateUpdated(function ($state) use ($page): void {
                                 $page->work->warehouse_id = $state;
                                 $page->work->save();
+                                $page->refreshLineStock();
                             })
                             ->createOptionForm([
                                 Section::make('ادخال مكان تخزين')->schema([

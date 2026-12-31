@@ -31,6 +31,7 @@ class PurchaseInvoiceUpdateService
         }
 
         $inventory = app(PurchaseInventoryService::class);
+        $workLines = $workLines->sortBy('id')->values();
         $warehouseId = (int) ($work->warehouse_id ?? $invoice->warehouse_id);
         $paymentMethodId = (int) $work->payment_method_id;
         $originalLines = $invoice->lines()->get()->keyBy('id');

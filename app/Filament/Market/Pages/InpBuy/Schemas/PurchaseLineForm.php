@@ -12,6 +12,7 @@ use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TableSelect;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
@@ -89,6 +90,25 @@ class PurchaseLineForm
                             })
                     )
                     ->id('item_id'),
+                Grid::make(2)
+                    ->columnSpanFull()
+                    ->visible(fn () => filled($page->lineData['item_id'] ?? null))
+                    ->schema([
+                        TextInput::make('warehouse_stock_display')
+                            ->hiddenLabel()
+                            ->prefix('رصيد المكان')
+                            ->numeric()
+                            ->readOnly()
+                            ->dehydrated(false)
+                            ->validatedWhenNotDehydrated(false),
+                        TextInput::make('total_stock_display')
+                            ->hiddenLabel()
+                            ->prefix('الرصيد الكلي')
+                            ->numeric()
+                            ->readOnly()
+                            ->dehydrated(false)
+                            ->validatedWhenNotDehydrated(false),
+                    ]),
                 DatePicker::make('expiry_date')
                     ->id('expiry_date')
                     ->label('تاريخ الصلاحية')

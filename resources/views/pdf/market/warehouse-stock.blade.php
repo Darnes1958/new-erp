@@ -69,6 +69,7 @@
                 @endif
                 <th>اسم الصنف</th>
                 <th style="width: 10%;">رقم الصنف</th>
+                <th style="width: 12%;">الباركود</th>
                 <th style="width: 10%;">الرصيد الكلي</th>
                 @if ($multiWarehouse)
                     <th style="width: 10%;">رصيد المكان</th>
@@ -90,6 +91,7 @@
                     @endif
                     <td>{{ $row->item_name }}</td>
                     <td style="text-align: center;">{{ $row->item_id }}</td>
+                    <td style="text-align: center;">{{ $row->item_barcode ?: '—' }}</td>
                     <td>{{ $row->total_qty_primary }}</td>
                     @if ($multiWarehouse)
                         <td>{{ $row->warehouse_qty_primary }}</td>
@@ -108,6 +110,7 @@
                     @if ($multiWarehouse && ! $warehouseName)
                         <td></td>
                     @endif
+                    <td></td>
                     <td></td>
                     <td></td>
                     <td></td>

@@ -29,6 +29,23 @@ class SalesInventoryService
             ->value('quantity_primary') ?? 0);
     }
 
+    public function warehouseContainsItem(int $itemId, int $warehouseId): bool
+    {
+        return WarehouseStock::query()
+            ->where('warehouse_id', $warehouseId)
+            ->where('item_id', $itemId)
+            ->exists();
+    }
+
+    public function unavailableSaleItemMessage(int $itemId, int $warehouseId): string
+    {
+        if ($this->warehouseContainsItem($itemId, $warehouseId)) {
+            return 'رصيد الصنف صفر في نقطة البيع هذه';
+        }
+
+        return 'الصنف غير مخزون في نقطة البيع هذه';
+    }
+
     public function assertWarehouseStock(int $itemId, int $warehouseId, float $qtyPrimary): void
     {
         $available = $this->warehouseStockQty($itemId, $warehouseId);

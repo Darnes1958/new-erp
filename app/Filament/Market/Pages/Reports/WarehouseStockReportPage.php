@@ -191,6 +191,13 @@ class WarehouseStockReportPage extends Page implements HasActions, HasForms, Has
                     ->label('رقم الصنف')
                     ->sortable()
                     ->searchable(),
+                TextColumn::make('item_barcode')
+                    ->label('الباركود')
+                    ->placeholder('—')
+                    ->sortable()
+                    ->searchable(query: function (Builder $query, string $search): void {
+                        $query->where('warehouse_stock_report_entries.item_barcode', 'like', "%{$search}%");
+                    }),
                 TextColumn::make('item_name')
                     ->label('اسم الصنف')
                     ->sortable()

@@ -79,7 +79,7 @@ class EditInstallmentContract extends Page implements HasSchemas
             'invoice_amount_paid' => $invoice?->amount_paid,
             'invoice_balance' => $invoice ? InstallmentContractService::invoiceRemainder($invoice) : null,
             'contract_total' => $invoice
-                ? InstallmentContractService::invoiceRemainder($invoice)
+                ? InstallmentContractService::linkedContractTotal($invoice, $this->record)
                 : $this->record->contract_total,
         ]);
     }
@@ -133,7 +133,10 @@ class EditInstallmentContract extends Page implements HasSchemas
                                         $set('invoice_grand_total', $invoice->grand_total);
                                         $set('invoice_amount_paid', $invoice->amount_paid);
                                         $set('invoice_balance', $remainder);
-                                        $set('contract_total', $remainder);
+                                        $set(
+                                            'contract_total',
+                                            InstallmentContractService::linkedContractTotal($invoice, $this->record),
+                                        );
                                     }),
                                 TextInput::make('customer_name')
                                     ->label('الزبون')

@@ -18,6 +18,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 
@@ -150,7 +151,10 @@ trait InteractsWithQuickSalesEntry
         $stock = $inventory->warehouseStockQty($itemId, $warehouseId);
 
         if ($stock <= 0) {
-            Notification::make()->title('الصنف غير مخزون في نقطة البيع هذه')->warning()->send();
+            Notification::make()
+                ->title($inventory->unavailableSaleItemMessage($itemId, $warehouseId))
+                ->warning()
+                ->send();
 
             return;
         }
@@ -384,21 +388,29 @@ trait InteractsWithQuickSalesEntry
                     ->numeric(3)
                     ->sortable(),
             ])
+            ->contentFooter(fn (): View => $this->salesLinesTableFooter())
             ->recordActions([
-                Action::make('delete')
+                Action::make('remove_line')
+                    ->label('إلغاء الصنف')
                     ->action(function (SalesInvoiceLineWork $record): void {
                         $record->delete();
                         $this->recalculateTotals();
                         $this->resetQuickLineEntry();
+
+                        Notification::make()
+                            ->title('تم إلغاء الصنف من الفاتورة')
+                            ->success()
+                            ->send();
                     })
                     ->icon('heroicon-m-trash')
                     ->iconButton()
                     ->color('danger')
                     ->hiddenLabel()
-                    ->hidden(fn (): bool => SalesInvoiceLineWork::query()
-                        ->where('sales_invoice_work_id', Auth::id())
-                        ->count() <= 1)
-                    ->requiresConfirmation(),
+                    ->requiresConfirmation()
+                    ->modalHeading('إلغاء الصنف')
+                    ->modalDescription('هل تريد إزالة هذا الصنف من الفاتورة؟')
+                    ->modalSubmitActionLabel('إلغاء الصنف')
+                    ->modalCancelActionLabel('تراجع'),
             ])
             ->emptyStateHeading('لم يتم ادخال اصناف')
             ->striped();
